@@ -12,7 +12,7 @@ import java.util.List;
 
 public class Controlador implements IControladorRemoto {
     private IVista vista;
-    private Rummy modelo;
+    private IRummy modelo;
 
     public Controlador(IVista vista) {
         this.vista = vista;
