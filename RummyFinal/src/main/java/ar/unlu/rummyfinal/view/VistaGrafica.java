@@ -1,5 +1,6 @@
 package ar.unlu.rummyfinal.view;
 
+import ar.unlu.rummyfinal.controller.Controlador;
 import ar.unlu.rummyfinal.model.Carta;
 import ar.unlu.rummyfinal.model.Jugada;
 import ar.unlu.rummyfinal.model.Jugador;
@@ -9,6 +10,7 @@ import java.util.Scanner;
 
 public class VistaGrafica implements IVista {
     private Scanner sc;
+    private Controlador controlador;
 
     public VistaGrafica() {
         this.sc = new Scanner(System.in);

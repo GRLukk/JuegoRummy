@@ -1,10 +1,11 @@
 package ar.unlu.rummyfinal.model;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-public class Mazo {
+public class Mazo implements Serializable {
     private ArrayList<Carta> cartas;
 
     public Mazo() {

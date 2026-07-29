@@ -1,8 +1,9 @@
 package ar.unlu.rummyfinal.model;
 
+import java.io.Serializable;
 import java.util.HashSet;
 
-public class Pierna extends Jugada{
+public class Pierna extends Jugada implements Serializable {
     @Override
     public boolean esValida() {
 

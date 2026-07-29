@@ -1,11 +1,12 @@
 package ar.unlu.rummyfinal.model;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 
-public abstract class Jugada {
+public abstract class Jugada implements Serializable {
     protected ArrayList<Carta> cartas;
 
     public Jugada() {

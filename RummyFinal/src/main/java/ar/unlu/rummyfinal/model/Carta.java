@@ -1,8 +1,9 @@
 package ar.unlu.rummyfinal.model;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 
-public class Carta {
+public class Carta implements Serializable {
     private Palo palo;
     private int num; // 1 (As), 2-10, 11 (J), 12 (Q), 13 (K), comodin(0).
     private int valorTemporal = 0;

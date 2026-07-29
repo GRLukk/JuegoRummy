@@ -1,5 +1,6 @@
 package ar.unlu.rummyfinal.view;
 
+import ar.unlu.rummyfinal.controller.Controlador;
 import ar.unlu.rummyfinal.model.Carta;
 import ar.unlu.rummyfinal.model.Jugada;
 import ar.unlu.rummyfinal.model.Jugador;
@@ -10,6 +11,7 @@ import java.util.Scanner;
 
 public class VistaConsola implements IVista {
     private Scanner sc;
+    private Controlador controlador;
 
     public VistaConsola() {
         this.sc = new Scanner(System.in);
@@ -178,6 +180,11 @@ public class VistaConsola implements IVista {
         sc.nextLine();
     }
 
+    @Override
+    public void setControlador(Controlador controlador) {
+        this.controlador = controlador;
+    }
+
     public void mostrarMensaje(String mensaje) {
         System.out.println(mensaje);
     }
@@ -228,5 +235,4 @@ public class VistaConsola implements IVista {
 
         mostrarMensaje("¡Turno del siguiente jugador!");
     }
-    //
 }

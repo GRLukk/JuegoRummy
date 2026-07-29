@@ -1,20 +1,21 @@
 package ar.unlu.rummyfinal.controller;
 
+import ar.edu.unlu.rmimvc.cliente.IControladorRemoto;
+import ar.edu.unlu.rmimvc.observer.IObservableRemoto;
 import ar.unlu.rummyfinal.model.*;
-import ar.unlu.rummyfinal.observer.Observador;
 import ar.unlu.rummyfinal.view.*;
 
+import java.rmi.RemoteException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-public class Controlador implements Observador {
+public class Controlador implements IControladorRemoto {
     private IVista vista;
     private Rummy modelo;
 
-    public Controlador(Rummy juego, IVista vista) {
+    public Controlador(IVista vista) {
         this.vista = vista;
-        this.modelo = juego;
     }
 
     //----- LOGICA DE INICIO Y PARTIDA -----
@@ -22,60 +23,72 @@ public class Controlador implements Observador {
         int opcionModo = vista.pedirModoJuego();
         Modalidad modoSeleccionado;
         int limite = 0;
-
-        switch (opcionModo) {
-            case 1: modoSeleccionado = Modalidad.TRAMPA; break;
-            case 3:
-                modoSeleccionado = Modalidad.PUNTOS;
-                limite = vista.pedirPuntajeLimite();
-                break;
-            default: modoSeleccionado = Modalidad.EXPRES;
+        try {
+            switch (opcionModo) {
+                case 1:
+                    modoSeleccionado = Modalidad.TRAMPA;
+                    break;
+                case 3:
+                    modoSeleccionado = Modalidad.PUNTOS;
+                    limite = vista.pedirPuntajeLimite();
+                    break;
+                default:
+                    modoSeleccionado = Modalidad.EXPRES;
+                    modelo.configurarPartida(modoSeleccionado, limite);
+                    buclePrincipal();
+            }
+        } catch (RemoteException e){
+            e.printStackTrace();
         }
-        modelo.configurarPartida(modoSeleccionado, limite);
-
-        buclePrincipal();
     }
 
     private void buclePrincipal() {
-        while (!modelo.isJuegoTerminado()) {
-            Jugador actual = modelo.getJugadorActual();
+        try {
+            while (!modelo.isJuegoTerminado()) {
+                Jugador actual = modelo.getJugadorActual();
 
-            vista.mostrarEstadoJuego(modelo.getTopePozo(), modelo.getCantidadCartasMazo(), getJuegosBajadosString(), actual);
-            robarCarta(vista.pedirOpcionRobar());
-            vista.mostrarEstadoJuego(modelo.getTopePozo(), modelo.getCantidadCartasMazo(), getJuegosBajadosString(), actual);
+                vista.mostrarEstadoJuego(modelo.getTopePozo(), modelo.getCantidadCartasMazo(), getJuegosBajadosString(), actual);
+                robarCarta(vista.pedirOpcionRobar());
+                vista.mostrarEstadoJuego(modelo.getTopePozo(), modelo.getCantidadCartasMazo(), getJuegosBajadosString(), actual);
 
-            boolean turnoTerminado = false;
-            while (!turnoTerminado) {
-                int opcion = vista.pedirOpcionDescarte();
-                switch (opcion) {
-                    case 1:
-                        manejarBajadaDeJuego(actual);
-                        vista.mostrarEstadoJuego(modelo.getTopePozo(), modelo.getCantidadCartasMazo(), getJuegosBajadosString(), actual);
-                        break;
-                    case 2:
-                        boolean descarteExitoso = manejarDescarte(actual);
-                        if (descarteExitoso) {
-                            turnoTerminado = true;
-                        }
-                        vista.limpiarConsola();
-                        break;
-                    case 3:
-                        manejarEngancheJuego();
-                        vista.mostrarEstadoJuego(modelo.getTopePozo(), modelo.getCantidadCartasMazo(), getJuegosBajadosString(), actual);
-                        break;
-                    default:
-                        vista.mostrarMensaje("Opción no válida.");
-                }
-                if (actual.getCantidadCartas() == 0) {
-                    modelo.setGanador(actual);
-                    turnoTerminado = true;
+                boolean turnoTerminado = false;
+                while (!turnoTerminado) {
+                    int opcion = vista.pedirOpcionDescarte();
+                    switch (opcion) {
+                        case 1:
+                            manejarBajadaDeJuego(actual);
+                            vista.mostrarEstadoJuego(modelo.getTopePozo(), modelo.getCantidadCartasMazo(), getJuegosBajadosString(), actual);
+                            break;
+                        case 2:
+                            boolean descarteExitoso = manejarDescarte(actual);
+                            if (descarteExitoso) {
+                                turnoTerminado = true;
+                            }
+                            vista.limpiarConsola();
+                            break;
+                        case 3:
+                            manejarEngancheJuego();
+                            vista.mostrarEstadoJuego(modelo.getTopePozo(), modelo.getCantidadCartasMazo(), getJuegosBajadosString(), actual);
+                            break;
+                        default:
+                            vista.mostrarMensaje("Opción no válida.");
+                    }
+                    if (actual.getCantidadCartas() == 0) {
+                        modelo.setGanador(actual);
+                        turnoTerminado = true;
+                    }
                 }
             }
+            vista.mostrarMensaje("=============================================");
+            vista.mostrarMensaje("== ¡El juego termino! El ganador es: " + getGanador().getNombre() + " ==");
+            vista.mostrarMensaje("=============================================");
+            vista.mostrarMensaje("= GRACIAS POR JUGAR AL RUMMY, VUELVA PRONTO =");
+        } catch (RemoteException e) {
+            vista.mostrarMensaje("=============================================");
+            vista.mostrarMensaje("ERROR: Se perdió la conexión con el servidor.");
+            vista.mostrarMensaje("Detalle: " + e.getMessage());
+            vista.mostrarMensaje("=============================================");
         }
-        vista.mostrarMensaje("=============================================");
-        vista.mostrarMensaje("== ¡El juego termino! El ganador es: " + getGanador().getNombre() + " ==");
-        vista.mostrarMensaje("=============================================");
-        vista.mostrarMensaje("= GRACIAS POR JUGAR AL RUMMY, VUELVA PRONTO =");
     }
 
     //----- LOGICA DE ROBAR -----
@@ -131,46 +144,62 @@ public class Controlador implements Observador {
     }
 
     private void manejarEngancheJuego() {
-        Jugador actual = modelo.getJugadorActual();
-        List<Jugada> jugadasEnMesa = modelo.getAllJugadasEnMesa();
+        try {
+            Jugador actual = modelo.getJugadorActual();
+            List<Jugada> jugadasEnMesa = modelo.getAllJugadasEnMesa();
 
-        if (jugadasEnMesa.isEmpty()) {
-            vista.mostrarMensaje(">>> No hay jugadas en la mesa para enganchar.");
-            return;
-        }
-
-        vista.mostrarMensaje("Selecciona la carta de tu mano que quieres enganchar: ");
-        int indiceCartaUsuario = vista.pedirIndiceCartaDescarte(actual.getCantidadCartas());
-        int indiceCartaModelo = indiceCartaUsuario - 1;
-
-        int indiceJugadaUsuario = vista.pedirIndiceJugadaObjetivo(jugadasEnMesa);
-        int indiceJugadaModelo = indiceJugadaUsuario - 1;
-
-        boolean exito = modelo.engancharCarta(indiceJugadaModelo, indiceCartaModelo);
-        if (exito) {
-            vista.mostrarMensaje(">> Carta enganchada exitosamente ");
-            if (actual.getCantidadCartas() == 0) {
-                actualizar(Evento.JUEGO_TERMINADO);
+            if (jugadasEnMesa.isEmpty()) {
+                vista.mostrarMensaje(">>> No hay jugadas en la mesa para enganchar.");
+                return;
             }
-        } else {
-            vista.mostrarMensaje(">>> No se pudo enganchar. La carta no cumple la secuencia o el palo.");
+
+            vista.mostrarMensaje("Selecciona la carta de tu mano que quieres enganchar: ");
+            int indiceCartaUsuario = vista.pedirIndiceCartaDescarte(actual.getCantidadCartas());
+            int indiceCartaModelo = indiceCartaUsuario - 1;
+
+            int indiceJugadaUsuario = vista.pedirIndiceJugadaObjetivo(jugadasEnMesa);
+            int indiceJugadaModelo = indiceJugadaUsuario - 1;
+
+            boolean exito = modelo.engancharCarta(indiceJugadaModelo, indiceCartaModelo);
+            if (exito) {
+                vista.mostrarMensaje(">>> Carta enganchada exitosamente ");
+                if (actual.getCantidadCartas() == 0) {
+                    actualizar(Evento.JUEGO_TERMINADO);
+                }
+            } else {
+                vista.mostrarMensaje(">>> No se pudo enganchar. La carta no cumple la secuencia o el palo.");
+            }
+
+        } catch (RemoteException e) {
+            vista.mostrarMensaje("=============================================");
+            vista.mostrarMensaje("ERROR: Se perdió la conexión al intentar enganchar la carta.");
+            vista.mostrarMensaje("Detalle: " + e.getMessage());
+            vista.mostrarMensaje("=============================================");
         }
     }
 
     private boolean manejarDescarte(Jugador actual) {
-        int indiceUsuario = vista.pedirIndiceCartaDescarte(actual.getCantidadCartas());
-        int indiceModelo = indiceUsuario - 1;
+        try {
+            int indiceUsuario = vista.pedirIndiceCartaDescarte(actual.getCantidadCartas());
+            int indiceModelo = indiceUsuario - 1;
 
-        boolean exito = modelo.descartar(indiceModelo);
+            boolean exito = modelo.descartar(indiceModelo);
 
-        if (exito) {
-            vista.mostrarMensaje(">>> Has descartado correctamente.");
-            if (actual.getCantidadCartas() == 0) {
+            if (exito) {
+                vista.mostrarMensaje(">>> Has descartado correctamente.");
+                if (actual.getCantidadCartas() == 0) {
+                    return true;
+                }
                 return true;
+            } else {
+                vista.mostrarMensaje(">>> Error: No se pudo descartar la carta. Verifica el índice.");
+                return false;
             }
-            return true;
-        } else {
-            vista.mostrarMensaje(">>> Error: No se pudo descartar la carta. Verifica el índice.");
+        } catch (RemoteException e) {
+            vista.mostrarMensaje("=============================================");
+            vista.mostrarMensaje("ERROR: Se perdió la conexión al intentar enganchar la carta.");
+            vista.mostrarMensaje("Detalle: " + e.getMessage());
+            vista.mostrarMensaje("=============================================");
             return false;
         }
     }
@@ -180,32 +209,72 @@ public class Controlador implements Observador {
         StringBuilder sb = new StringBuilder();
         sb.append("--- JUGADAS BAJADAS (Mesa) ---\n");
 
-        for (Jugador j : modelo.getJugadores()) {
-            if (!j.getJugadasBajadas().isEmpty()) {
-                sb.append("  Jugador: ").append(j.getNombre()).append("\n");
-                for (Jugada jugada : j.getJugadasBajadas()) {
-                    sb.append("    - ").append(jugada.toString()).append("\n");
+        try {
+            for (Jugador j : modelo.getJugadores()) {
+                if (!j.getJugadasBajadas().isEmpty()) {
+                    sb.append("  Jugador: ").append(j.getNombre()).append("\n");
+                    for (Jugada jugada : j.getJugadasBajadas()) {
+                        sb.append("    - ").append(jugada.toString()).append("\n");
+                    }
                 }
             }
+        } catch (RemoteException e) {
+            e.printStackTrace();
         }
         return sb.toString();
     }
 
+    public boolean getJuegoFinalizado(){
+        try {
+            return modelo.isJuegoTerminado();
+        } catch (RemoteException e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
     private Jugador getGanador() {
-        return modelo.getJugadores().stream()
-                .filter(Jugador::sinCartas)
-                .findFirst()
-                .orElse(modelo.getJugadorActual());
+        try {
+            return modelo.getJugadores().stream()
+                    .filter(Jugador::sinCartas)
+                    .findFirst()
+                    .orElse(modelo.getJugadorActual());
+        } catch (RemoteException e) {
+            e.printStackTrace();
+            return null;
+        }
+    }
+
+    public void actualizar(Evento evento) {
+        try {
+            if (evento == Evento.RUMMY_DETECTADO) {
+                vista.mostrarMensaje(">>> ¡¡RUMMY!! ¡¡EL JUGADOR BAJÓ TODO DE GOLPE!! (Puntos x2)");
+            }
+            if (evento == Evento.FIN_DE_RONDA) {
+                vista.mostrarPuntajesParciales(modelo.getJugadores());
+                modelo.iniciarRonda();
+            }
+        } catch (RemoteException e) {
+            e.printStackTrace();
+        }
     }
 
     @Override
-    public void actualizar(Evento evento) {
-        if (evento == Evento.RUMMY_DETECTADO) {
-            vista.mostrarMensaje(">>> ¡¡RUMMY!! ¡¡EL JUGADOR BAJÓ TODO DE GOLPE!! (Puntos x2)");
-        }
-        if (evento == Evento.FIN_DE_RONDA) {
-            vista.mostrarPuntajesParciales(modelo.getJugadores());
-            modelo.iniciarRonda();
+    public <T extends IObservableRemoto> void setModeloRemoto(T modeloRemoto) throws RemoteException {
+        this.modelo = (IRummy) modeloRemoto; //inyección de dependencias
+    }
+
+    @Override
+    public void actualizar(IObservableRemoto modelo, Object cambio) throws RemoteException {
+        //TODO por cada instancia de notificación que se tendría que enterar la vista sobre un cambio en el juego hacer un if
+    }
+
+    public int getCantidadJugadores() {
+        try {
+            return this.modelo.getJugadores().size();
+        } catch (RemoteException e) {
+            e.printStackTrace();
+            return -1;
         }
     }
 }

@@ -1,10 +1,11 @@
 package ar.unlu.rummyfinal.model;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-public class Escalera extends Jugada {
+public class Escalera extends Jugada implements Serializable {
     @Override
     public boolean esValida() {
         if (this.cartas.size() < 3) { return false; }

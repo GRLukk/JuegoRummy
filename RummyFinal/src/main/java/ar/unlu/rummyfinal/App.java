@@ -12,28 +12,28 @@ import java.util.List;
 
 public class App extends Application {
     public static void main(String[] args) {
-        ArrayList<String> seleccion = new ArrayList<>();
+        String[] opciones = {"Consola", "Ventana Gráfica"};
         IVista vista = null;
 
-        seleccion.add("Consola");
-        seleccion.add("Ventana Grafica");
-        String visualizacion = (String) JOptionPane.showInputDialog(
+        int visualizacion = JOptionPane.showOptionDialog(
                 null,
-                "Seleccione el modo de vista que desea", "Modo de visualización",
+                "¿Cómo desea visualizar el juego Rummy?",
+                "Selección de Vista",
+                JOptionPane.DEFAULT_OPTION,
                 JOptionPane.QUESTION_MESSAGE,
                 null,
-                seleccion.toArray(),
-                null
+                opciones,                                 // Pasamos el arreglo
+                opciones[0]                               // Opción por defecto
         );
-        if (visualizacion.equals("Ventana Grafica")){
-            vista = new VistaGrafica();
-        } else{
+        if (visualizacion == 0){
             vista = new VistaConsola();
+        } else{
+            vista = new VistaGrafica();
         }
         //VistaConsola vista = new VistaConsola();
         List<Jugador> nombres = vista.pedirDatosJugadores();
         Rummy juego = new Rummy(nombres);
-        Controlador controlador = new Controlador(juego, vista);
+        Controlador controlador = new Controlador(vista);
         controlador.iniciarPartida();
     }
 
