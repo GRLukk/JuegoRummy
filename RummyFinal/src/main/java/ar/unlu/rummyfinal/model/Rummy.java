@@ -28,14 +28,27 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
     }
 
     public static IRummy getInstancia() throws RemoteException {
-        try {
-            if (instancia == null){
-                instancia = new Rummy();
-            }
-        }catch (RemoteException e){
-            e.printStackTrace();
+        if (instancia == null){
+            instancia = new Rummy();
         }
         return instancia;
+    }
+
+    public void agregarJugador(String nombreJugador) throws RemoteException {
+        // 1. Validaciones
+        if (!this.juegoTerminado) {
+            throw new RemoteException("La partida ya ha comenzado, no puedes unirte ahora.");
+        }
+        if (jugadores.size() >= 4) {
+            throw new RemoteException("La sala está llena.");
+        }
+
+        // 2. Crear y agregar el jugador
+        Jugador nuevoJugador = new Jugador(nombreJugador);
+        jugadores.add(nuevoJugador);
+
+        // 3. Notificar a las vistas que alguien entró (para que actualicen la pantalla)
+        notificarObservadores(Evento.NUEVO_JUGADOR_CONECTADO); // Suponiendo que usas rmimvc
     }
 
     //----- LOGICA DE INICIO/FIN PARTIDA -----
@@ -73,11 +86,31 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
         notificarObservadores(Evento.INICIO_PARTIDA);
     }
 
+    @Override
+    public void procesarCorte(Jugador cortador) throws RemoteException {
+
+    }
+
+    @Override
+    public void verificarLimiteDePuntos() throws RemoteException {
+
+    }
+
     //----- LOGICA DE TURNO -----
     @Override
     public void siguienteTurno() throws RemoteException {
         avanzarTurno();
         notificarObservadores(Evento.TURNO_CAMBIADO);
+    }
+
+    @Override
+    public void avanzarTurno() {
+
+    }
+
+    @Override
+    public void reciclarPilaDescarte() throws RemoteException {
+
     }
 
     //----- LOGICA DE ROBAR DEL POZO/MAZO -----
@@ -237,6 +270,11 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
     }
 
     @Override
+    public Jugador getJugadorConMenosPuntos() {
+        return null;
+    }
+
+    @Override
     public Carta getTopePozo() throws RemoteException {
         if (this.pilaDescarte.isEmpty()) {
             return null;
@@ -264,7 +302,7 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
         return juegoTerminado;
     }
 
-    @Override
+    //@Override
     /* public void agregarObservador(Observador o){
         observadores.add(o);
     } */

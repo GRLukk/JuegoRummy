@@ -10,4 +10,5 @@ public enum Evento {
     FIN_DE_RONDA,
     MAZO_RECICLADO,
     RUMMY_DETECTADO,
+    NUEVO_JUGADOR_CONECTADO,
 }

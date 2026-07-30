@@ -20,7 +20,7 @@ public class AppCliente {
         ArrayList<String> ips = Util.getIpDisponibles();
         String ip = (String) JOptionPane.showInputDialog(
                 null,
-                "Seleccione la IP en la que escuchar� peticiones el cliente", "IP del cliente",
+                "Seleccione la IP en la que escuchará peticiones el cliente", "IP del cliente",
                 JOptionPane.QUESTION_MESSAGE,
                 null,
                 ips.toArray(),
@@ -28,7 +28,7 @@ public class AppCliente {
         );
         String port = (String) JOptionPane.showInputDialog(
                 null,
-                "Seleccione el puerto en el que escuchar� peticiones el cliente", "Puerto del cliente",
+                "Seleccione el puerto en el que escuchará peticiones el cliente", "Puerto del cliente",
                 JOptionPane.QUESTION_MESSAGE,
                 null,
                 null,
@@ -86,7 +86,16 @@ public class AppCliente {
                         controlador.setAnfitrion(false);
                         vista.pantallaEspera();
                     }*/
-                    vista.pantallaEspera();
+                    //vista.pantallaEspera();
+
+                    //COSAS QUE ME QUEDARON EN LA CLASE APP y ni idea
+                    /*
+                    List<Jugador> nombres = vista.pedirDatosJugadores();
+                    Rummy juego = new Rummy();
+                    Controlador controlador = new Controlador(vista);
+                    controlador.iniciarPartida();
+                     */
+
                 } else if (controlador.getCantidadJugadores() == -1) {
                     System.out.println(">>> ERROR: Conexión invalida (RemoteException)");
                     System.exit(0);

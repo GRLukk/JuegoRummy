@@ -8,5 +8,5 @@ module ar.unlu.rummyfinal {
 
 
     opens ar.unlu.rummyfinal to javafx.fxml;
-    exports ar.unlu.rummyfinal;
+    //exports ar.unlu.rummyfinal;
 }

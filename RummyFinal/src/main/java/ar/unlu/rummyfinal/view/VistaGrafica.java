@@ -75,4 +75,9 @@ public class VistaGrafica implements IVista {
     public void mostrarPuntajesParciales(List<Jugador> jugadores) {
 
     }
+
+    @Override
+    public void setControlador(Controlador controlador) {
+
+    }
 }
