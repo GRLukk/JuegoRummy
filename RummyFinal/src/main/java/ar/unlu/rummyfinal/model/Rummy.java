@@ -6,6 +6,7 @@ import ar.edu.unlu.rmimvc.observer.ObservableRemoto;
 import java.io.Serializable;
 import java.rmi.RemoteException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 public class Rummy extends ObservableRemoto implements IRummy, Serializable {
@@ -35,8 +36,8 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
     }
 
     public void agregarJugador(String nombreJugador) throws RemoteException {
-        // 1. Validaciones
-        if (!this.juegoTerminado) {
+        // 1. Validaciones: solo se puede unir si el juego AÚN no empezó
+        if (!this.juegoTerminado && !this.jugadores.isEmpty()) {
             throw new RemoteException("La partida ya ha comenzado, no puedes unirte ahora.");
         }
         if (jugadores.size() >= 4) {
@@ -48,7 +49,7 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
         jugadores.add(nuevoJugador);
 
         // 3. Notificar a las vistas que alguien entró (para que actualicen la pantalla)
-        notificarObservadores(Evento.NUEVO_JUGADOR_CONECTADO); // Suponiendo que usas rmimvc
+        notificarObservadores(Evento.NUEVO_JUGADOR_CONECTADO);
     }
 
     //----- LOGICA DE INICIO/FIN PARTIDA -----
@@ -88,12 +89,55 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
 
     @Override
     public void procesarCorte(Jugador cortador) throws RemoteException {
+        // 1. Calcular y sumar puntos de los perdedores (cartas en mano)
+        for (Jugador j : this.jugadores) {
+            if (!j.equals(cortador)) {
+                j.sumarPuntos(j.calcularPuntosEnMano());
+            }
+        }
 
+        // 2. Detectar RUMMY: el cortador bajó TODO de una vez (nunca había bajado antes)
+        boolean esRummy = !cortador.haBajadoEnTurnosAnteriores() && cortador.sinCartas();
+        if (esRummy) {
+            notificarObservadores(Evento.RUMMY_DETECTADO);
+            // Penalización: doblar los puntos de cada perdedor en esta ronda
+            for (Jugador j : this.jugadores) {
+                if (!j.equals(cortador)) {
+                    j.sumarPuntos(j.calcularPuntosEnMano()); // suma otra vez = x2
+                }
+            }
+        }
+
+        // 3. Verificar si el juego terminó según la modalidad
+        notificarObservadores(Evento.FIN_DE_RONDA);
+        verificarLimiteDePuntos();
     }
 
     @Override
     public void verificarLimiteDePuntos() throws RemoteException {
+        // Modalidad EXPRES: termina siempre al finalizar la primera ronda
+        if (this.modalidad == Modalidad.EXPRES) {
+            this.ganador = getJugadorConMenosPuntos();
+            this.juegoTerminado = true;
+            notificarObservadores(Evento.JUEGO_TERMINADO);
+            return;
+        }
 
+        // Modalidad PUNTOS: termina cuando algún jugador supera el límite
+        if (this.modalidad == Modalidad.PUNTOS) {
+            for (Jugador j : this.jugadores) {
+                if (j.getPuntajeAcumulado() >= this.puntajeLimite) {
+                    // Quien menos puntos tenga en ese momento es el ganador
+                    this.ganador = getJugadorConMenosPuntos();
+                    this.juegoTerminado = true;
+                    notificarObservadores(Evento.JUEGO_TERMINADO);
+                    return;
+                }
+            }
+        }
+
+        // Si no terminó, iniciar una nueva ronda
+        iniciarRonda();
     }
 
     //----- LOGICA DE TURNO -----
@@ -105,7 +149,8 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
 
     @Override
     public void avanzarTurno() {
-
+        // Avanza al siguiente jugador de forma circular
+        this.indiceJugadorActual = (this.indiceJugadorActual + 1) % this.jugadores.size();
     }
 
     @Override
@@ -271,7 +316,9 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
 
     @Override
     public Jugador getJugadorConMenosPuntos() {
-        return null;
+        return this.jugadores.stream()
+                .min(Comparator.comparingInt(Jugador::getPuntajeAcumulado))
+                .orElse(null);
     }
 
     @Override

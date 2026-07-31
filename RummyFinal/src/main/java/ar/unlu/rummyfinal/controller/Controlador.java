@@ -79,10 +79,8 @@ public class Controlador implements IControladorRemoto {
                     }
                 }
             }
-            vista.mostrarMensaje("=============================================");
-            vista.mostrarMensaje("== ¡El juego termino! El ganador es: " + getGanador().getNombre() + " ==");
-            vista.mostrarMensaje("=============================================");
-            vista.mostrarMensaje("= GRACIAS POR JUGAR AL RUMMY, VUELVA PRONTO =");
+            // Cuando el modelo notifica JUEGO_TERMINADO, el método actualizar() se encarga
+            // de mostrar el mensaje final. El bucle simplemente termina aquí.
         } catch (RemoteException e) {
             vista.mostrarMensaje("=============================================");
             vista.mostrarMensaje("ERROR: Se perdió la conexión con el servidor.");
@@ -164,7 +162,7 @@ public class Controlador implements IControladorRemoto {
             if (exito) {
                 vista.mostrarMensaje(">>> Carta enganchada exitosamente ");
                 if (actual.getCantidadCartas() == 0) {
-                    actualizar(Evento.JUEGO_TERMINADO);
+                    //actualizar(Evento.JUEGO_TERMINADO);
                 }
             } else {
                 vista.mostrarMensaje(">>> No se pudo enganchar. La carta no cumple la secuencia o el palo.");
@@ -245,19 +243,6 @@ public class Controlador implements IControladorRemoto {
         }
     }
 
-    public void actualizar(Evento evento) {
-        try {
-            if (evento == Evento.RUMMY_DETECTADO) {
-                vista.mostrarMensaje(">>> ¡¡RUMMY!! ¡¡EL JUGADOR BAJÓ TODO DE GOLPE!! (Puntos x2)");
-            }
-            if (evento == Evento.FIN_DE_RONDA) {
-                vista.mostrarPuntajesParciales(modelo.getJugadores());
-                modelo.iniciarRonda();
-            }
-        } catch (RemoteException e) {
-            e.printStackTrace();
-        }
-    }
 
     @Override
     public <T extends IObservableRemoto> void setModeloRemoto(T modeloRemoto) throws RemoteException {
@@ -266,7 +251,67 @@ public class Controlador implements IControladorRemoto {
 
     @Override
     public void actualizar(IObservableRemoto modelo, Object cambio) throws RemoteException {
-        //TODO por cada instancia de notificación que se tendría que enterar la vista sobre un cambio en el juego hacer un if
+        // La librería rmimvc entrega como 'cambio' el objeto que el modelo
+        // pasó a notificarObservadores(). Lo casteamos al enum Evento.
+        if (!(cambio instanceof Evento)) return;
+        Evento evento = (Evento) cambio;
+
+        switch (evento) {
+            case NUEVO_JUGADOR_CONECTADO:
+                // Un nuevo jugador se unió a la sala de espera
+                vista.mostrarMensaje("Un nuevo jugador se ha conectado. Jugadores: " + getCantidadJugadores());
+                break;
+
+            case INICIO_PARTIDA:
+                // El servidor inició la ronda: arrancamos el bucle de juego
+                vista.mostrarMensaje("\n¡La partida ha comenzado!");
+                buclePrincipal();
+                break;
+
+            case TURNO_CAMBIADO:
+                // El servidor avanzó el turno; en modo RMI el bucle
+                // de cada cliente reacciona a este evento.
+                // (El buclePrincipal ya consulta getJugadorActual en cada iteración)
+                break;
+
+            case CARTA_ROBADA:
+                vista.mostrarMensaje("Se robó una carta del mazo/pozo.");
+                break;
+
+            case CARTA_DESCARTADA:
+                vista.mostrarMensaje("Se descartó una carta.");
+                break;
+
+            case JUGADA_BAJADA:
+                vista.mostrarMensaje("Se bajó una jugada a la mesa.");
+                break;
+
+            case RUMMY_DETECTADO:
+                vista.mostrarMensaje(">>> ¡¡RUMMY!! ¡¡EL JUGADOR BAJÓ TODO DE GOLPE!! (Puntos x2)");
+                break;
+
+            case FIN_DE_RONDA:
+                // El modelo ya calculó los puntos; le pedimos a la vista que los muestre
+                vista.mostrarPuntajesParciales(this.modelo.getJugadores());
+                break;
+
+            case JUEGO_TERMINADO:
+                try {
+                    Jugador ganador = getGanador();
+                    String nombre = (ganador != null) ? ganador.getNombre() : "desconocido";
+                    vista.mostrarMensaje("=============================================");
+                    vista.mostrarMensaje("== ¡El juego terminó! El ganador es: " + nombre + " ==");
+                    vista.mostrarMensaje("=============================================");
+                    vista.mostrarMensaje("= GRACIAS POR JUGAR AL RUMMY, VUELVA PRONTO =");
+                } catch (Exception e) {
+                    vista.mostrarMensaje("El juego ha terminado.");
+                }
+                break;
+
+            default:
+                // Eventos futuros que aún no tienen manejo en la vista
+                break;
+        }
     }
 
     public int getCantidadJugadores() {
