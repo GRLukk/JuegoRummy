@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.*?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.image.*?>
+<?import javafx.scene.layout.*?>
+
+<AnchorPane prefHeight="459.0" prefWidth="688.0" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="ar.unlu.rummyfinal.view.Menu">
+
+    <!-- Imagen de fondo (portada) -->
+    <ImageView fitHeight="459.0" fitWidth="688.0" pickOnBounds="true" preserveRatio="false" AnchorPane.bottomAnchor="0" AnchorPane.leftAnchor="0" AnchorPane.rightAnchor="0" AnchorPane.topAnchor="0">
+        <image>
+            <Image url="@imagenes/Menu.png" />
+        </image>
+    </ImageView>
+
+    <!-- Panel de botones centrado sobre la imagen -->
+    <VBox alignment="CENTER" spacing="15.0" AnchorPane.leftAnchor="194.0" AnchorPane.rightAnchor="194.0" AnchorPane.topAnchor="270.0">
+
+        <Label style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: white;                       -fx-effect: dropshadow(gaussian, black, 4, 0.8, 0, 0);" />
+
+        <VBox.margin>
+            <Insets />
+        </VBox.margin>
+    </VBox>
+
+     <Button fx:id="btnConsola" layoutX="238.0" layoutY="192.0" onAction="#abrirVistaConsola" opacity="0.0" prefHeight="38.0" prefWidth="209.0" />
+
+     <Button fx:id="btnGrafica" layoutX="238.0" layoutY="230.0" onAction="#abrirVistaGrafica" opacity="0.0" prefHeight="38.0" prefWidth="209.0" style="-fx-background-color: #27ae60; -fx-text-fill: white;                        -fx-font-size: 13px; -fx-border-radius: 6; -fx-background-radius: 6;                        -fx-cursor: hand;" />
+
+     <Button fx:id="btnSalir" layoutX="238.0" layoutY="280.0" onAction="#salirDelJuego" opacity="0.0" prefHeight="38.0" prefWidth="209.0" style="-fx-background-color: #c0392b; -fx-text-fill: white;                        -fx-font-size: 13px; -fx-border-radius: 6; -fx-background-radius: 6;                        -fx-cursor: hand;" />
+</AnchorPane>
