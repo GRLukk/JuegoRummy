@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+
+<!--
+    VentanaConsola.fxml  –  Ventana que emula una terminal/consola
+    NO tiene fx:controller; se asigna con loader.setController(this) en VentanaConsola.mostrar().
+-->
+<BorderPane prefWidth="740.0" prefHeight="500.0"
+            style="-fx-background-color: #0d1117;"
+            xmlns="http://javafx.com/javafx/17.0.12"
+            xmlns:fx="http://javafx.com/fxml/1">
+
+    <!-- ===== TOP: barra de título ===== -->
+    <top>
+        <HBox spacing="8.0" alignment="CENTER_LEFT"
+              style="-fx-background-color: #161b22;
+                     -fx-padding: 6 12 6 12;
+                     -fx-border-color: #30363d;
+                     -fx-border-width: 0 0 1 0;">
+            <!-- Punto rojo / amarillo / verde estilo macOS -->
+            <Label text="●" style="-fx-text-fill: #ff5f56; -fx-font-size: 12;"/>
+            <Label text="●" style="-fx-text-fill: #ffbd2e; -fx-font-size: 12;"/>
+            <Label text="●" style="-fx-text-fill: #27c93f; -fx-font-size: 12;"/>
+            <Region prefWidth="8.0"/>
+            <Label fx:id="lblTitulo"
+                   text="Rummy — Consola"
+                   style="-fx-text-fill: #8b949e;
+                          -fx-font-family: Consolas, 'Courier New', monospace;
+                          -fx-font-size: 12;"/>
+        </HBox>
+    </top>
+
+    <!-- ===== CENTER: área de output ===== -->
+    <center>
+        <TextArea fx:id="txtOutput"
+                  editable="false"
+                  wrapText="true"
+                  style="-fx-control-inner-background: #0d1117;
+                         -fx-text-fill: #3fb950;
+                         -fx-font-family: Consolas, 'Courier New', monospace;
+                         -fx-font-size: 13;
+                         -fx-border-color: transparent;
+                         -fx-background-color: transparent;"/>
+    </center>
+
+    <!-- ===== BOTTOM: barra de input ===== -->
+    <bottom>
+        <HBox spacing="8.0" alignment="CENTER_LEFT"
+              style="-fx-background-color: #161b22;
+                     -fx-padding: 8 12 8 12;
+                     -fx-border-color: #30363d;
+                     -fx-border-width: 1 0 0 0;">
+
+            <!-- Prompt  > -->
+            <Label text="❯"
+                   style="-fx-text-fill: #3fb950;
+                          -fx-font-family: Consolas, 'Courier New', monospace;
+                          -fx-font-size: 14;"/>
+
+            <!-- Campo de texto -->
+            <TextField fx:id="txtInput"
+                       promptText="Escribí aquí y presioná Enter..."
+                       onAction="#onEnviar"
+                       HBox.hgrow="ALWAYS"
+                       style="-fx-background-color: #0d1117;
+                              -fx-text-fill: #e6edf3;
+                              -fx-prompt-text-fill: #484f58;
+                              -fx-font-family: Consolas, 'Courier New', monospace;
+                              -fx-font-size: 13;
+                              -fx-border-color: #30363d;
+                              -fx-border-radius: 4;
+                              -fx-background-radius: 4;
+                              -fx-padding: 4 8;"/>
+
+            <!-- Botón Enviar -->
+            <Button text="Enviar"
+                    onAction="#onEnviar"
+                    prefWidth="72.0" prefHeight="30.0"
+                    style="-fx-background-color: #238636;
+                           -fx-text-fill: white;
+                           -fx-font-size: 12;
+                           -fx-background-radius: 4;
+                           -fx-cursor: hand;"/>
+        </HBox>
+    </bottom>
+
+</BorderPane>

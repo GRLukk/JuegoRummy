@@ -24,17 +24,14 @@ import java.rmi.RemoteException;
  * antes de llamar a Application.launch().
  */
 public class Menu extends Application {
-
-    // ---- Parámetros de conexión inyectados por AppCliente ----
     private static String ipCliente;
     private static int    puertoCliente;
     private static String ipServidor;
     private static int    puertoServidor;
 
-    /**
-     * Llamado por AppCliente antes de Application.launch() para
-     * inyectar los datos de conexión RMI.
-     */
+    /** Referencia a la ventana del menú, guardada en start() para poder cerrarla luego. */
+    private Stage menuStage;
+
     public static void configurar(String ipCliente, int puertoCliente,
                                   String ipServidor, int puertoServidor) {
         Menu.ipCliente      = ipCliente;
@@ -43,17 +40,13 @@ public class Menu extends Application {
         Menu.puertoServidor = puertoServidor;
     }
 
-    // ---- Ciclo de vida JavaFX ----
-
     @Override
     public void start(Stage stage) throws IOException {
+        this.menuStage = stage;   // guardar para cerrar después
+
         FXMLLoader loader = new FXMLLoader(
                 getClass().getResource("/ar/unlu/rummyfinal/MenuSeleccion.fxml")
         );
-        // El FXMLLoader instancia esta misma clase como controller gracias
-        // al atributo fx:controller del FXML. Como ya está instanciada por
-        // JavaFX, le pasamos la instancia actual para que use los métodos
-        // de acción correctos.
         loader.setController(this);
 
         Scene scene = new Scene(loader.load());
@@ -65,16 +58,62 @@ public class Menu extends Application {
 
     // ---- Handlers de los botones del FXML ----
 
+    /**
+     * Vista Consola: abre una ventana JavaFX que emula la terminal.
+     * La I/O de VistaConsola se redirige hacia el TextArea y el TextField
+     * de VentanaConsola (ver VentanaConsola.LineQueue y TextAreaOutputStream).
+     */
     @FXML
     private void abrirVistaConsola() {
-        IVista vista = new VistaConsola();
-        conectarYJugar(vista);
+        try {
+            VentanaConsola vista = new VentanaConsola();
+            vista.mostrar("Jugador");    // abre la ventana (estamos en el hilo FX)
+
+            Controlador controlador = new Controlador(vista);
+            vista.setControlador(controlador);
+            Cliente cliente = new Cliente(ipCliente, puertoCliente, ipServidor, puertoServidor);
+            cliente.iniciar(controlador);
+
+            menuStage.close();
+        } catch (IOException e) {
+            mostrarError("Error al abrir consola",
+                    "No se pudo cargar el FXML.\nDetalle: " + e.getMessage());
+        //} catch (RemoteException e) {
+        //    mostrarError("Error de conexión",
+        //            "No se pudo conectar al servidor RMI.\nDetalle: " + e.getMessage());
+        } catch (RMIMVCException e) {
+            mostrarError("Error RMI-MVC",
+                    "Error al iniciar el cliente.\nDetalle: " + e.getMessage());
+        }
     }
 
+    /**
+     * Vista Gráfica: abre la ventana JavaFX primero (estamos en el hilo FX)
+     * y luego conecta al servidor RMI. Las llamadas de la vista al hilo FX
+     * se hacen internamente con Platform.runLater() + CompletableFuture.
+     */
     @FXML
     private void abrirVistaGrafica() {
-        IVista vista = new VistaGrafica();
-        conectarYJugar(vista);
+        try {
+            VistaGrafica vista = new VistaGrafica();
+            vista.mostrar();    // abre la ventana en el hilo FX (estamos en él)
+
+            Controlador controlador = new Controlador(vista);
+            vista.setControlador(controlador);
+            Cliente cliente = new Cliente(ipCliente, puertoCliente, ipServidor, puertoServidor);
+            cliente.iniciar(controlador);
+
+            menuStage.close();
+        } catch (IOException e) {
+            mostrarError("Error al abrir la vista gráfica",
+                    "No se pudo cargar el FXML.\nDetalle: " + e.getMessage());
+        //} catch (RemoteException e) {
+        //    mostrarError("Error de conexión",
+        //            "No se pudo conectar al servidor RMI.\nDetalle: " + e.getMessage());
+        } catch (RMIMVCException e) {
+            mostrarError("Error RMI-MVC",
+                    "Error al iniciar el cliente.\nDetalle: " + e.getMessage());
+        }
     }
 
     @FXML
@@ -83,46 +122,8 @@ public class Menu extends Application {
         System.exit(0);
     }
 
-    // ---- Lógica de conexión RMI ----
-
-    /**
-     * Crea el Controlador con la vista elegida, conecta al servidor RMI
-     * y cierra la ventana de menú. Si la conexión falla muestra un alert.
-     *
-     * @param vista la implementación de IVista que el usuario eligió.
-     */
-    private void conectarYJugar(IVista vista) {
-        try {
-            Controlador controlador = new Controlador(vista);
-            vista.setControlador(controlador);
-
-            Cliente cliente = new Cliente(
-                    ipCliente, puertoCliente,
-                    ipServidor, puertoServidor
-            );
-            cliente.iniciar(controlador);
-
-            // Conexión exitosa: cerramos el menú (la vista ya se hace cargo)
-            Stage menuStage = (Stage) Stage.getWindows()
-                    .stream()
-                    .filter(javafx.stage.Window::isShowing)
-                    .findFirst()
-                    .orElse(null);
-            if (menuStage != null) {
-                menuStage.close();
-            }
-
-        } catch (RemoteException e) {
-            mostrarError("Error de conexión",
-                    "No se pudo conectar al servidor RMI.\nDetalle: " + e.getMessage());
-        } catch (RMIMVCException e) {
-            mostrarError("Error RMI-MVC",
-                    "Error al iniciar el cliente RMI-MVC.\nDetalle: " + e.getMessage());
-        }
-    }
-
     private void mostrarError(String titulo, String mensaje) {
-        Alert alert = new Alert(AlertType.ERROR);
+        Alert alert = new Alert(Alert.AlertType.ERROR);
         alert.setTitle(titulo);
         alert.setHeaderText(null);
         alert.setContentText(mensaje);

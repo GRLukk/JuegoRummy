@@ -5,10 +5,10 @@
 <?import javafx.scene.image.*?>
 <?import javafx.scene.layout.*?>
 
-<AnchorPane prefHeight="459.0" prefWidth="688.0" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="ar.unlu.rummyfinal.view.Menu">
+<AnchorPane prefHeight="548.0" prefWidth="811.0" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1">
 
     <!-- Imagen de fondo (portada) -->
-    <ImageView fitHeight="459.0" fitWidth="688.0" pickOnBounds="true" preserveRatio="false" AnchorPane.bottomAnchor="0" AnchorPane.leftAnchor="0" AnchorPane.rightAnchor="0" AnchorPane.topAnchor="0">
+    <ImageView fitHeight="549.0" fitWidth="816.0" layoutY="-1.0" pickOnBounds="true" preserveRatio="false" AnchorPane.bottomAnchor="1.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="-1.0">
         <image>
             <Image url="@imagenes/Menu.png" />
         </image>
@@ -24,9 +24,9 @@
         </VBox.margin>
     </VBox>
 
-     <Button fx:id="btnConsola" layoutX="238.0" layoutY="192.0" onAction="#abrirVistaConsola" opacity="0.0" prefHeight="38.0" prefWidth="209.0" />
+     <Button fx:id="btnConsola" layoutX="278.0" layoutY="224.0" onAction="#abrirVistaConsola" opacity="0.0" prefHeight="43.0" prefWidth="251.0" style="-fx-border-radius: 6; -fx-background-radius: 6;                        -fx-cursor: hand;" />
 
-     <Button fx:id="btnGrafica" layoutX="238.0" layoutY="230.0" onAction="#abrirVistaGrafica" opacity="0.0" prefHeight="38.0" prefWidth="209.0" style="-fx-background-color: #27ae60; -fx-text-fill: white;                        -fx-font-size: 13px; -fx-border-radius: 6; -fx-background-radius: 6;                        -fx-cursor: hand;" />
+     <Button fx:id="btnGrafica" layoutX="278.0" layoutY="278.0" onAction="#abrirVistaGrafica" opacity="0.0" prefHeight="43.0" prefWidth="251.0" style="-fx-border-radius: 6; -fx-background-radius: 6;                        -fx-cursor: hand;" />
 
-     <Button fx:id="btnSalir" layoutX="238.0" layoutY="280.0" onAction="#salirDelJuego" opacity="0.0" prefHeight="38.0" prefWidth="209.0" style="-fx-background-color: #c0392b; -fx-text-fill: white;                        -fx-font-size: 13px; -fx-border-radius: 6; -fx-background-radius: 6;                        -fx-cursor: hand;" />
+     <Button fx:id="btnSalir" layoutX="279.0" layoutY="330.0" onAction="#salirDelJuego" opacity="0.0" prefHeight="43.0" prefWidth="251.0" style="-fx-border-radius: 6; -fx-background-radius: 6;                        -fx-cursor: hand;" />
 </AnchorPane>

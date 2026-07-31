@@ -18,7 +18,7 @@ public interface IRummy extends IObservableRemoto {
     //----- LOGICA DE TURNO -----
     void siguienteTurno() throws RemoteException;
 
-    void avanzarTurno();
+    void avanzarTurno() throws RemoteException;
 
     void reciclarPilaDescarte() throws RemoteException;
 
@@ -41,7 +41,7 @@ public interface IRummy extends IObservableRemoto {
 
     List<Jugada> getAllJugadasEnMesa() throws RemoteException;
 
-    Jugador getJugadorConMenosPuntos();
+    Jugador getJugadorConMenosPuntos() throws RemoteException;
 
     Carta getTopePozo() throws RemoteException;
 

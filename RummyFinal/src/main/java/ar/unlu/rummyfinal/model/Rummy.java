@@ -148,7 +148,7 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
     }
 
     @Override
-    public void avanzarTurno() {
+    public void avanzarTurno() throws RemoteException {
         // Avanza al siguiente jugador de forma circular
         this.indiceJugadorActual = (this.indiceJugadorActual + 1) % this.jugadores.size();
     }
@@ -315,7 +315,7 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
     }
 
     @Override
-    public Jugador getJugadorConMenosPuntos() {
+    public Jugador getJugadorConMenosPuntos() throws RemoteException {
         return this.jugadores.stream()
                 .min(Comparator.comparingInt(Jugador::getPuntajeAcumulado))
                 .orElse(null);

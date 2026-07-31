@@ -5,16 +5,33 @@ import ar.unlu.rummyfinal.model.Carta;
 import ar.unlu.rummyfinal.model.Jugada;
 import ar.unlu.rummyfinal.model.Jugador;
 
+import java.io.InputStream;
+import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
 
 public class VistaConsola implements IVista {
-    private Scanner sc;
-    private Controlador controlador;
 
+    private final Scanner     sc;
+    private final PrintStream out;
+    private       Controlador controlador;
+
+    /** Usa la terminal real (System.in / System.out). */
     public VistaConsola() {
-        this.sc = new Scanner(System.in);
+        this(System.in, System.out);
+    }
+
+    /**
+     * Constructor con streams personalizados.
+     * VentanaConsola lo usa para redirigir la I/O a una ventana JavaFX.
+     *
+     * @param in  fuente de entrada (p.ej. LineQueue de VentanaConsola)
+     * @param out destino de salida (p.ej. TextAreaOutputStream)
+     */
+    public VistaConsola(InputStream in, PrintStream out) {
+        this.sc  = new Scanner(in);
+        this.out = out;
     }
 
     //----- PEDIRES con validación try-catch -----
@@ -50,7 +67,7 @@ public class VistaConsola implements IVista {
     }
 
     private String pedirNombreJugador(int numeroJugador) {
-        System.out.print("Nombre del jugador " + numeroJugador + ": ");
+        out.print("Nombre del jugador " + numeroJugador + ": ");
         String nombre = sc.nextLine().trim();
         String patron = "^[a-zA-Z]{1,15}$";
 
@@ -81,7 +98,7 @@ public class VistaConsola implements IVista {
                 if (opcion >= min && opcion <= max) {
                     return opcion; // El número es válido
                 } else {
-                    System.out.println(">>> Error: Opción fuera de rango. Debe ser entre " + min + " y " + max + ".");
+                    out.println(">>> Error: Opción fuera de rango. Debe ser entre " + min + " y " + max + ".");
                 }
             } catch (NumberFormatException e) {
                 mostrarMensaje(">>> Error: Ingrese un número válido.");
@@ -97,26 +114,10 @@ public class VistaConsola implements IVista {
     }
 
     public int pedirIndiceCartaDescarte(int cantidadCartas) {
-        Scanner sc = new Scanner(System.in);
-        int indice;
-
-        while (true) {
-            System.out.print("Ingresa el índice de la carta a descartar (1 a "
-                    + cantidadCartas + "): ");
-
-            if (sc.hasNextInt()) {
-                indice = sc.nextInt();
-
-                if (indice >= 1 && indice <= cantidadCartas) {
-                    return indice;  // ✔ válido
-                } else {
-                    mostrarMensaje(">>> Error: índice fuera de rango.");
-                }
-            } else {
-                mostrarMensaje(">>> Error: debes ingresar un número.");
-                sc.next(); //limpiar entrada inválida
-            }
-        }
+        // FIXED: usamos this.sc (y pedirNumero) en lugar de crear un nuevo Scanner(System.in)
+        return pedirNumero(
+                "Ingresa el índice de la carta a descartar (1 a " + cantidadCartas + "): ",
+                1, cantidadCartas);
     }
 
     public String pedirIndicesCartasBajada(int cantCartas) {
@@ -163,9 +164,8 @@ public class VistaConsola implements IVista {
     public int pedirIndiceJugadaObjetivo(List<Jugada> jugadasEnMesa) {
         mostrarMensaje("\n--- SELECCIONA DÓNDE ENGANCHAR ---");
         for (int i = 0; i < jugadasEnMesa.size(); i++) {
-            System.out.println( (i + 1) + ". " + jugadasEnMesa.get(i).toString());
+            out.println((i + 1) + ". " + jugadasEnMesa.get(i).toString());
         }
-
         return pedirNumero("Ingresa el número de la jugada destino: ", 1, jugadasEnMesa.size());
     }
 
@@ -174,7 +174,7 @@ public class VistaConsola implements IVista {
     public void mostrarPuntajesParciales(List<Jugador> jugadores) {
         mostrarMensaje("\n=== FIN DE LA RONDA - TABLA DE PUNTOS ===");
         for (Jugador j : jugadores) {
-            System.out.println(j.getNombre() + ": " + j.getPuntajeAcumulado() + " puntos.");
+            out.println(j.getNombre() + ": " + j.getPuntajeAcumulado() + " puntos.");
         }
         mostrarMensaje("Presione Enter para comenzar la siguiente ronda...");
         sc.nextLine();
@@ -186,13 +186,13 @@ public class VistaConsola implements IVista {
     }
 
     public void mostrarMensaje(String mensaje) {
-        System.out.println(mensaje);
+        out.println(mensaje);
     }
 
     public void mostrarMano(Jugador jugador) {
         List<Carta> mano = jugador.getMano();
         for (int i = 0; i < mano.size(); i++) {
-            System.out.println((i + 1) + ") " + mano.get(i));
+            out.println((i + 1) + ") " + mano.get(i));
         }
     }
 
