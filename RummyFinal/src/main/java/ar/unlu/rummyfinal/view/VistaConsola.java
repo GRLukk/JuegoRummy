@@ -2,237 +2,365 @@ package ar.unlu.rummyfinal.view;
 
 import ar.unlu.rummyfinal.controller.Controlador;
 import ar.unlu.rummyfinal.model.Carta;
+import ar.unlu.rummyfinal.model.Evento;
 import ar.unlu.rummyfinal.model.Jugada;
 import ar.unlu.rummyfinal.model.Jugador;
+import ar.unlu.rummyfinal.model.Modalidad;
+import ar.unlu.rummyfinal.model.PuntajeRanking;
+import javafx.application.Platform;
+import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
+import javafx.stage.Stage;
 
-import java.io.InputStream;
-import java.io.PrintStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Scanner;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 
+/**
+ * Vista de consola: una ventana con aspecto de terminal.
+ *
+ * El hilo de JavaFX pone en una cola cada línea que el usuario envía y el hilo
+ * del juego la saca con take(), que espera hasta que haya una.
+ */
 public class VistaConsola implements IVista {
 
-    private final Scanner     sc;
-    private final PrintStream out;
-    private       Controlador controlador;
+    @FXML private Label lblTitulo;
+    @FXML private TextArea txtOutput;
+    @FXML private TextField txtInput;
 
-    /** Usa la terminal real (System.in / System.out). */
-    public VistaConsola() {
-        this(System.in, System.out);
+    private final BlockingQueue<String> entradas = new LinkedBlockingQueue<>();
+    private Stage stage;
+    private Controlador controlador;
+
+    /** Carga y muestra la ventana. Debe llamarse desde el hilo de JavaFX. */
+    public void mostrar() throws IOException {
+        FXMLLoader loader = new FXMLLoader(
+                getClass().getResource("/ar/unlu/rummyfinal/VentanaConsola.fxml"));
+        loader.setController(this);
+        Parent root = loader.load();
+
+        stage = new Stage();
+        stage.setTitle("Rummy — Consola");
+        stage.setMinWidth(500);
+        stage.setMinHeight(350);
+        stage.setScene(new Scene(root));
+        stage.show();
+        txtInput.requestFocus();
     }
 
-    /**
-     * Constructor con streams personalizados.
-     * VentanaConsola lo usa para redirigir la I/O a una ventana JavaFX.
-     *
-     * @param in  fuente de entrada (p.ej. LineQueue de VentanaConsola)
-     * @param out destino de salida (p.ej. TextAreaOutputStream)
-     */
-    public VistaConsola(InputStream in, PrintStream out) {
-        this.sc  = new Scanner(in);
-        this.out = out;
+    @FXML
+    private void onEnviar() {
+        String linea = txtInput.getText().trim();
+        txtOutput.appendText("❯ " + linea + "\n");
+        entradas.add(linea);
+        txtInput.clear();
     }
 
-    //----- PEDIRES con validación try-catch -----
-
-    private int pedirCantidadJugadores() {
-        mostrarMensaje("Ingrese cantidad de jugadores a participar [2-4]: ");
-
-        int n;
-        while (true) {
-            try {
-                n = Integer.parseInt(sc.nextLine());
-                if (n >= 2 && n <= 5) return n;
-                mostrarMensaje("Debe ser entre 2 y 4 jugadores. Intente de nuevo: ");
-            } catch (NumberFormatException e) {
-                mostrarMensaje("Entrada inválida. Intente de nuevo: ");
-            }
-        }
+    //----- ENTRADA Y SALIDA -----
+    private void escribir(String texto) {
+        Platform.runLater(() -> txtOutput.appendText(texto + "\n"));
     }
 
-    public List<Jugador> pedirDatosJugadores(){
-        mostrarMensaje("=============================================");
-        mostrarMensaje("== BIENVENIDO AL JUEGO RUMMY (Consola) ==");
-        mostrarMensaje("=============================================");
-
-        int n = pedirCantidadJugadores();
-
-        List<Jugador> jugadores = new ArrayList<>();
-        for (int i = 1; i <= n; i++) {
-            String nombre = pedirNombreJugador(i);
-            jugadores.add(new Jugador(nombre));
-        }
-        return jugadores;
+    private void limpiar() {
+        Platform.runLater(() -> txtOutput.clear());
     }
 
-    private String pedirNombreJugador(int numeroJugador) {
-        out.print("Nombre del jugador " + numeroJugador + ": ");
-        String nombre = sc.nextLine().trim();
-        String patron = "^[a-zA-Z]{1,15}$";
-
-        while (!nombre.matches(patron)) {
-            mostrarMensaje("Nombre inválido. Debe contener solo letras, entre 1 y 15 caracteres. Intente nuevamente: ");
-            nombre = sc.nextLine().trim();
-        }
-
-        return nombre;
-    }
-
-    public int pedirModoJuego(){
-        mostrarMensaje("Ingrese el modo en el que quiere jugar ");
-        return pedirNumero("[1: Trampa | 2: Expres | 3: Puntos]: ", 1, 3);
-    }
-
-    public int pedirPuntajeLimite() {
-        return pedirNumero("Ingrese el puntaje límite para terminar el juego (ej: 100) [1-1000]: ", 1, 1000);
-    }
-
-    private int pedirNumero(String mensaje, int min, int max) {
-        while (true) {
-            mostrarMensaje(mensaje);
-            try {
-                String input = sc.nextLine();
-                int opcion = Integer.parseInt(input);
-
-                if (opcion >= min && opcion <= max) {
-                    return opcion; // El número es válido
-                } else {
-                    out.println(">>> Error: Opción fuera de rango. Debe ser entre " + min + " y " + max + ".");
-                }
-            } catch (NumberFormatException e) {
-                mostrarMensaje(">>> Error: Ingrese un número válido.");
-            }
-        }
-    }
-
-    public int pedirOpcionRobar() {
-        mostrarMensaje("\nElige una acción para robar:");
-        mostrarMensaje("1. Robar del Mazo");
-        mostrarMensaje("2. Robar del Pozo (Descarte)");
-        return pedirNumero("Opción: ", 1, 2);
-    }
-
-    public int pedirIndiceCartaDescarte(int cantidadCartas) {
-        // FIXED: usamos this.sc (y pedirNumero) en lugar de crear un nuevo Scanner(System.in)
-        return pedirNumero(
-                "Ingresa el índice de la carta a descartar (1 a " + cantidadCartas + "): ",
-                1, cantidadCartas);
-    }
-
-    public String pedirIndicesCartasBajada(int cantCartas) {
-        mostrarMensaje("Ingresa los índices de las cartas separados por coma (ej: 1,2,3):");
-        String inputIndices = sc.nextLine();
-
+    private String leerLinea() {
         try {
-            //limpia espacios
-            String inputLimpio = inputIndices.replaceAll("\\s+", "");
+            return entradas.take();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Se interrumpió la lectura", e);
+        }
+    }
 
-            //separa por comas
-            String[] indicesStr = inputLimpio.split(",");
-
-            //que cada parte sea un número y esté en rango
-            for (String s : indicesStr) {
-                if (s.isEmpty())
-                    throw new NumberFormatException();
-
-                int valor = Integer.parseInt(s);
-                if (valor < 1 || valor > cantCartas)
-                    throw new IndexOutOfBoundsException();
-
-            }
-            return inputLimpio;
-
+    /** Devuelve el número escrito, o CANCELADO si no es un número del 1 al máximo. */
+    private int aNumero(String texto, int maximo) {
+        try {
+            int numero = Integer.parseInt(texto.trim());
+            return (numero >= 1 && numero <= maximo) ? numero : CANCELADO;
         } catch (NumberFormatException e) {
-            mostrarMensaje("ERROR: Debes ingresar solo números separados por comas.");
-        } catch (IndexOutOfBoundsException e) {
-            mostrarMensaje("ERROR: Algún índice está fuera del rango permitido (0 a " + cantCartas + ").");
-        } catch (Exception e) {
-            mostrarMensaje("ERROR: Entrada inválida.");
+            return CANCELADO;
         }
-        return null;
     }
 
-    public int pedirOpcionDescarte() {
-        mostrarMensaje("\nElige una acción:");
-        mostrarMensaje("1. Bajar juego");
-        mostrarMensaje("2. Descartar y terminar turno");
-        mostrarMensaje("3. Enganchar juego a jugada existente");
-        return pedirNumero("Opción: ", 1, 3);
-    }
-
-    public int pedirIndiceJugadaObjetivo(List<Jugada> jugadasEnMesa) {
-        mostrarMensaje("\n--- SELECCIONA DÓNDE ENGANCHAR ---");
-        for (int i = 0; i < jugadasEnMesa.size(); i++) {
-            out.println((i + 1) + ". " + jugadasEnMesa.get(i).toString());
+    private int pedirNumero(String mensaje, int maximo) {
+        while (true) {
+            escribir(mensaje);
+            int numero = aNumero(leerLinea(), maximo);
+            if (numero != CANCELADO) {
+                return numero;
+            }
+            escribir(">>> Error: ingresá un número del 1 al " + maximo + ".");
         }
-        return pedirNumero("Ingresa el número de la jugada destino: ", 1, jugadasEnMesa.size());
     }
 
-    //----- MOSTRARES -----
-
-    public void mostrarPuntajesParciales(List<Jugador> jugadores) {
-        mostrarMensaje("\n=== FIN DE LA RONDA - TABLA DE PUNTOS ===");
-        for (Jugador j : jugadores) {
-            out.println(j.getNombre() + ": " + j.getPuntajeAcumulado() + " puntos.");
+    /** Pide una opción de una lista numerada; con Enter vacío se cancela. */
+    private int pedirPosicion(String mensaje, int cantidad) {
+        while (true) {
+            escribir(mensaje + " (1 a " + cantidad + ", Enter para cancelar): ");
+            String linea = leerLinea();
+            if (linea.isEmpty()) {
+                return CANCELADO;
+            }
+            int numero = aNumero(linea, cantidad);
+            if (numero != CANCELADO) {
+                return numero - 1;
+            }
+            escribir(">>> Error: ingresá un número del 1 al " + cantidad + ".");
         }
-        mostrarMensaje("Presione Enter para comenzar la siguiente ronda...");
-        sc.nextLine();
     }
 
+    //----- PEDIDOS -----
     @Override
     public void setControlador(Controlador controlador) {
         this.controlador = controlador;
     }
 
-    public void mostrarMensaje(String mensaje) {
-        out.println(mensaje);
+    @Override
+    public String pedirNombre() {
+        escribir("=============================================");
+        escribir("==        BIENVENIDO AL JUEGO RUMMY        ==");
+        escribir("=============================================");
+        escribir("Ingresá tu nombre (letras o números, 1-15 caracteres): ");
+        String nombre = leerLinea();
+        while (!FormatoVista.nombreValido(nombre)) {
+            escribir("Nombre inválido. Intentá nuevamente: ");
+            nombre = leerLinea();
+        }
+        String titulo = "Rummy — Consola  (" + nombre + ")";
+        Platform.runLater(() -> {
+            stage.setTitle(titulo);
+            lblTitulo.setText(titulo);
+        });
+        return nombre;
     }
 
-    public void mostrarMano(Jugador jugador) {
-        List<Carta> mano = jugador.getMano();
-        for (int i = 0; i < mano.size(); i++) {
-            out.println((i + 1) + ") " + mano.get(i));
+    @Override
+    public Modalidad pedirModoJuego() {
+        escribir("Ingresá el modo en el que querés jugar ");
+        return switch (pedirNumero("[1: Trampa | 2: Exprés | 3: Puntos]: ", 3)) {
+            case 1 -> Modalidad.TRAMPA;
+            case 3 -> Modalidad.PUNTOS;
+            default -> Modalidad.EXPRES;
+        };
+    }
+
+    @Override
+    public boolean pedirContinuarPartida(List<String> nombresGuardados) {
+        escribir("Hay una partida guardada de: " + String.join(", ", nombresGuardados));
+        escribir("1. Continuarla");
+        escribir("2. Empezar una nueva (se reemplaza la guardada)");
+        return pedirNumero("Opción: ", 2) == 1;
+    }
+
+    @Override
+    public int pedirPuntajeLimite() {
+        return pedirNumero("Ingresá el puntaje límite para terminar el juego (1-1000): ", 1000);
+    }
+
+    @Override
+    public void esperarListo() {
+        leerLinea();
+    }
+
+    @Override
+    public OpcionRobo pedirOpcionRobar() {
+        escribir("\nElegí de dónde robar:");
+        escribir("1. Robar del Mazo");
+        escribir("2. Robar del Pozo (Descarte)");
+        return pedirNumero("Opción: ", 2) == 1 ? OpcionRobo.MAZO : OpcionRobo.POZO;
+    }
+
+    @Override
+    public Accion pedirAccion() {
+        escribir("\nElegí una acción:");
+        escribir("1. Bajar juego");
+        escribir("2. Descartar y terminar turno");
+        escribir("3. Enganchar carta en una jugada de la mesa");
+        return switch (pedirNumero("Opción: ", 3)) {
+            case 1 -> Accion.BAJAR;
+            case 2 -> Accion.DESCARTAR;
+            default -> Accion.ENGANCHAR;
+        };
+    }
+
+    @Override
+    public List<Integer> pedirCartasABajar(int cantidadCartas) {
+        while (true) {
+            escribir("Ingresá las cartas separadas por coma (ej: 1,2,3), Enter para cancelar:");
+            String linea = leerLinea();
+            List<Integer> posiciones = new ArrayList<>();
+            if (linea.isEmpty()) {
+                return posiciones;
+            }
+            for (String parte : linea.split(",")) {
+                int numero = aNumero(parte, cantidadCartas);
+                if (numero == CANCELADO) {
+                    posiciones.clear();
+                    break;
+                }
+                posiciones.add(numero - 1);
+            }
+            if (!posiciones.isEmpty()) {
+                return posiciones;
+            }
+            escribir(">>> Error: usá números del 1 al " + cantidadCartas + " separados por coma.");
         }
     }
 
-    public void mostrarEstadoJuego(Carta topePozo, int cantidadCartasMazo, String jugadasEnMesa, Jugador jugadorActual) {
-        mostrarMensaje("\n-----------------------------------------");
-        mostrarMensaje("           ESTADO DE LA MESA:");
-
-        if (topePozo != null) {
-            mostrarMensaje("Pozo de descarte (visible): " + topePozo);
-        } else {
-            mostrarMensaje("Pozo de descarte (visible): [Vacío]");
-        }
-
-        mostrarMensaje("Cartas restantes en Mazo: " + cantidadCartasMazo);
-
-        // Asumimos que jugadasEnMesa ya viene formateado como String,
-        // o podrías pasar una List<Juego> e iterarla aquí.
-        mostrarMensaje(jugadasEnMesa);
-
-        mostrarMensaje("-----------------------------------------");
-
-        mostrarMensaje(jugadorActual.haBajadoEnTurnosAnteriores() ? "(Ya abrió)" : "(Busca Rummy)");
-        mostrarMensaje("--- TURNO DE: " + jugadorActual.getNombre() + " ---");
-
-        // La vista se encarga de mostrar la mano del jugador que recibe
-        mostrarMano(jugadorActual);
+    @Override
+    public int pedirCartaADescartar(int cantidadCartas) {
+        return pedirPosicion("Carta a descartar", cantidadCartas);
     }
 
-    public void limpiarConsola() {
-        mostrarMensaje("\n--- FIN DEL TURNO ---");
-        mostrarMensaje("Presiona Enter para pasar al siguiente jugador...");
+    @Override
+    public int pedirCartaAEnganchar(int cantidadCartas) {
+        return pedirPosicion("Carta de tu mano a enganchar", cantidadCartas);
+    }
 
-        if (sc.hasNextLine()) {
-            sc.nextLine();
+    @Override
+    public int pedirJugadaDestino(List<Jugada> jugadasEnMesa) {
+        escribir("\n--- SELECCIONÁ DÓNDE ENGANCHAR ---");
+        for (int i = 0; i < jugadasEnMesa.size(); i++) {
+            escribir((i + 1) + ". " + FormatoVista.jugada(jugadasEnMesa.get(i)));
         }
+        return pedirPosicion("Jugada destino", jugadasEnMesa.size());
+    }
 
-        for (int i = 0; i < 50; i++) {
-            mostrarMensaje("");
-        }
+    //----- PANTALLAS -----
+    @Override
+    public void mostrarLobby(List<Jugador> jugadores, int miIndice, List<String> nombresEsperados,
+                             List<PuntajeRanking> ranking) {
+        limpiar();
+        escribir(FormatoVista.lobby(jugadores, miIndice, nombresEsperados, ranking));
+        escribir(jugadores.get(miIndice).isListo()
+                ? ">>> Estás LISTO. Esperando a los demás jugadores..."
+                : "Presioná ENTER cuando estés LISTO para empezar la partida...");
+    }
 
-        mostrarMensaje("¡Turno del siguiente jugador!");
+    private void mostrarMesa(Carta topePozo, int cartasEnMazo, List<Jugador> jugadores) {
+        limpiar();
+        escribir("-----------------------------------------");
+        escribir("           ESTADO DE LA MESA:");
+        escribir("Pozo de descarte (visible): "
+                + (topePozo != null ? FormatoVista.carta(topePozo) : "[Vacío]"));
+        escribir("Cartas restantes en Mazo: " + cartasEnMazo);
+        escribir(FormatoVista.mesa(jugadores));
+        escribir("-----------------------------------------");
+    }
+
+    @Override
+    public void mostrarMiTurno(Carta topePozo, int cartasEnMazo, List<Jugador> jugadores, int miIndice) {
+        Jugador yo = jugadores.get(miIndice);
+        mostrarMesa(topePozo, cartasEnMazo, jugadores);
+        escribir(yo.haBajadoEnTurnosAnteriores() ? "(Ya abrió)" : "(Busca Rummy)");
+        escribir("--- TURNO DE: " + yo.getNombre() + " ---");
+        escribir(FormatoVista.mano(yo.getMano()));
+    }
+
+    @Override
+    public void mostrarEsperandoTurno(Carta topePozo, int cartasEnMazo, List<Jugador> jugadores,
+                                      int miIndice, int indiceJugadorActual) {
+        mostrarMesa(topePozo, cartasEnMazo, jugadores);
+        escribir("Tu mano:");
+        escribir(FormatoVista.mano(jugadores.get(miIndice).getMano()));
+        escribir("⏳ Esperando el turno de " + jugadores.get(indiceJugadorActual).getNombre() + "...");
+    }
+
+    @Override
+    public void mostrarPuntajesParciales(List<Jugador> jugadores) {
+        escribir("\n=== FIN DE LA RONDA - TABLA DE PUNTOS ===");
+        escribir(FormatoVista.puntajes(jugadores));
+        escribir("Presioná Enter para continuar...");
+        leerLinea();
+    }
+
+    @Override
+    public void mostrarGanador(String nombre, List<PuntajeRanking> ranking) {
+        limpiar();
+        escribir("=============================================");
+        escribir("== ¡El juego terminó! El ganador es: " + nombre + " ==");
+        escribir("=============================================");
+        escribir(FormatoVista.ranking(ranking));
+        escribir("= GRACIAS POR JUGAR AL RUMMY, VUELVA PRONTO =");
+    }
+
+    //----- AVISOS -----
+    @Override
+    public void mostrarEsAnfitrion() {
+        escribir(">>> Sos el anfitrión de la sala.");
+    }
+
+    @Override
+    public void mostrarComienzoDeRonda() {
+        escribir(">>> ¡Comienza la ronda!");
+    }
+
+    @Override
+    public void mostrarCartaRobada(Carta carta) {
+        escribir(">>> Robaste un " + FormatoVista.carta(carta));
+    }
+
+    @Override
+    public void mostrarJugadaBajada() {
+        escribir(">>> Jugada bajada correctamente.");
+    }
+
+    @Override
+    public void mostrarDescarte() {
+        escribir(">>> Has descartado correctamente.");
+    }
+
+    @Override
+    public void mostrarEnganche() {
+        escribir(">>> Carta enganchada exitosamente.");
+    }
+
+    @Override
+    public void mostrarSinJugadasEnMesa() {
+        escribir(">>> No hay jugadas en la mesa para enganchar.");
+    }
+
+    @Override
+    public void mostrarAccionCancelada() {
+        escribir(">>> Acción cancelada.");
+    }
+
+    @Override
+    public void mostrarJugadaAjena(String nombre, Evento evento) {
+        escribir(FormatoVista.jugadaAjena(nombre, evento));
+    }
+
+    @Override
+    public void mostrarMazoReciclado() {
+        escribir(">>> Se acabó el mazo: se mezcló el pozo para armar uno nuevo.");
+    }
+
+    @Override
+    public void mostrarErrorGuardado() {
+        escribir(">>> No se pudo guardar en el servidor.");
+    }
+
+    @Override
+    public void mostrarRummy(String nombre) {
+        escribir(">>> ¡¡RUMMY de " + nombre + "!! (Puntos x2)");
+    }
+
+    @Override
+    public void mostrarError(String motivo) {
+        escribir(">>> " + motivo);
+    }
+
+    @Override
+    public void mostrarErrorConexion(String detalle) {
+        escribir("ERROR: Se perdió la conexión con el servidor. " + detalle);
     }
 }

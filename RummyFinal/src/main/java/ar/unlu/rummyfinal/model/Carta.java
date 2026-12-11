@@ -4,6 +4,9 @@ import java.io.Serializable;
 import java.util.ArrayList;
 
 public class Carta implements Serializable {
+    // Permite leer partidas guardadas aunque la clase se recompile
+    private static final long serialVersionUID = 1L;
+
     private Palo palo;
     private int num; // 1 (As), 2-10, 11 (J), 12 (Q), 13 (K), comodin(0).
     private int valorTemporal = 0;
@@ -55,32 +58,5 @@ public class Carta implements Serializable {
         for (Carta c : cartas) {
             c.setValorTemporal(0);
         }
-    }
-
-    @Override
-    public String toString() {
-        if (esComodin()) {
-            return "[ COMODIN ]";
-        }
-
-        String valorComoTexto;
-        switch (this.num) {
-            case 1:
-                valorComoTexto = "As";
-                break;
-            case 11:
-                valorComoTexto = "J";
-                break;
-            case 12:
-                valorComoTexto = "Q";
-                break;
-            case 13:
-                valorComoTexto = "K";
-                break;
-            default:
-                valorComoTexto = String.valueOf(this.num);
-        }
-
-        return valorComoTexto + " de " + this.palo.toString();
     }
 }

@@ -10,7 +10,7 @@
 
 <!--
     VentanaConsola.fxml  –  Ventana que emula una terminal/consola
-    NO tiene fx:controller; se asigna con loader.setController(this) en VentanaConsola.mostrar().
+    NO tiene fx:controller; se asigna con loader.setController(this) en VistaConsola.mostrar().
 -->
 <BorderPane prefWidth="740.0" prefHeight="500.0"
             style="-fx-background-color: #0d1117;"

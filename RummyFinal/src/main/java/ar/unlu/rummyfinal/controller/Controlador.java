@@ -7,242 +7,206 @@ import ar.unlu.rummyfinal.view.*;
 
 import java.rmi.RemoteException;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class Controlador implements IControladorRemoto {
-    private IVista vista;
+    private final IVista vista;
     private IRummy modelo;
+    private int miIndice = -1;
+    private String miNombre;
+    private volatile boolean enSalaDeEspera = false;
+
+    /*
+     * Todo lo que puede quedarse esperando al usuario se encola acá. Al ser un solo
+     * hilo, las tareas se ejecutan de a una y en orden, y el aviso del modelo vuelve
+     * enseguida sin dejar bloqueado al servidor.
+     */
+    private final ExecutorService colaDeVista = Executors.newSingleThreadExecutor(tarea -> {
+        Thread hilo = new Thread(tarea, "rummy-turno");
+        hilo.setDaemon(true);
+        return hilo;
+    });
 
     public Controlador(IVista vista) {
         this.vista = vista;
     }
 
-    //----- LOGICA DE INICIO Y PARTIDA -----
-    public void iniciarPartida(){
-        int opcionModo = vista.pedirModoJuego();
-        Modalidad modoSeleccionado;
-        int limite = 0;
+    //----- LOBBY -----
+    public void iniciarLobby() {
         try {
-            switch (opcionModo) {
-                case 1:
-                    modoSeleccionado = Modalidad.TRAMPA;
-                    break;
-                case 3:
-                    modoSeleccionado = Modalidad.PUNTOS;
-                    limite = vista.pedirPuntajeLimite();
-                    break;
-                default:
-                    modoSeleccionado = Modalidad.EXPRES;
-                    modelo.configurarPartida(modoSeleccionado, limite);
-                    buclePrincipal();
+            unirseALaSala();
+
+            if (this.miIndice == 0) { // el primero en entrar es el anfitrión
+                vista.mostrarEsAnfitrion();
+                prepararPartida();
             }
-        } catch (RemoteException e){
-            e.printStackTrace();
-        }
-    }
 
-    private void buclePrincipal() {
-        try {
-            while (!modelo.isJuegoTerminado()) {
-                Jugador actual = modelo.getJugadorActual();
-
-                vista.mostrarEstadoJuego(modelo.getTopePozo(), modelo.getCantidadCartasMazo(), getJuegosBajadosString(), actual);
-                robarCarta(vista.pedirOpcionRobar());
-                vista.mostrarEstadoJuego(modelo.getTopePozo(), modelo.getCantidadCartasMazo(), getJuegosBajadosString(), actual);
-
-                boolean turnoTerminado = false;
-                while (!turnoTerminado) {
-                    int opcion = vista.pedirOpcionDescarte();
-                    switch (opcion) {
-                        case 1:
-                            manejarBajadaDeJuego(actual);
-                            vista.mostrarEstadoJuego(modelo.getTopePozo(), modelo.getCantidadCartasMazo(), getJuegosBajadosString(), actual);
-                            break;
-                        case 2:
-                            boolean descarteExitoso = manejarDescarte(actual);
-                            if (descarteExitoso) {
-                                turnoTerminado = true;
-                            }
-                            vista.limpiarConsola();
-                            break;
-                        case 3:
-                            manejarEngancheJuego();
-                            vista.mostrarEstadoJuego(modelo.getTopePozo(), modelo.getCantidadCartasMazo(), getJuegosBajadosString(), actual);
-                            break;
-                        default:
-                            vista.mostrarMensaje("Opción no válida.");
-                    }
-                    if (actual.getCantidadCartas() == 0) {
-                        modelo.setGanador(actual);
-                        turnoTerminado = true;
-                    }
-                }
-            }
-            // Cuando el modelo notifica JUEGO_TERMINADO, el método actualizar() se encarga
-            // de mostrar el mensaje final. El bucle simplemente termina aquí.
+            this.enSalaDeEspera = true;
+            refrescarLobby();
+            vista.esperarListo();
+            modelo.marcarListo(miIndice);
+        } catch (ReglaException e) {
+            vista.mostrarError(e.getMessage());
         } catch (RemoteException e) {
-            vista.mostrarMensaje("=============================================");
-            vista.mostrarMensaje("ERROR: Se perdió la conexión con el servidor.");
-            vista.mostrarMensaje("Detalle: " + e.getMessage());
-            vista.mostrarMensaje("=============================================");
+            vista.mostrarErrorConexion(e.getMessage());
         }
     }
 
-    //----- LOGICA DE ROBAR -----
-    public void robarCarta(int opcion) {
-        Carta cartaRobada;
-        try {
-            if (opcion == 1) {
-                cartaRobada = modelo.robarDelMazo();
-            } else {
-                cartaRobada = modelo.robarDelPozo();
-            }
-            vista.mostrarMensaje(">>> Robaste un " + cartaRobada.toString());
-        } catch (Exception e) {
-            vista.mostrarMensaje(">>> " + e.getMessage());
-        }
-    }
-
-    //----- LOGICA DE BAJAR/DESCARTAR/ENGANCHAR -----
-    public boolean bajarJugada(String inputIndices) {
-        ArrayList<Integer> indicesParseados = new ArrayList<>();
-        try {
-            String inputLimpio = inputIndices.replaceAll("\\s+", "");
-
-            String[] indicesStr = inputLimpio.split(",");
-
-            for (String s : indicesStr) {
-                if (!s.isEmpty()) {
-                    int indiceUsuario = Integer.parseInt(s);
-                    int indiceReal = indiceUsuario - 1;
-                    indicesParseados.add(indiceReal);
-                }
-            }
-            Collections.sort(indicesParseados);
-            return modelo.bajarJugada(indicesParseados);
-
-        } catch (NumberFormatException e) {
-            return false;
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    private void manejarBajadaDeJuego(Jugador actual) {
-        String inputIndices = vista.pedirIndicesCartasBajada(actual.getCantidadCartas());
-
-        boolean exito = bajarJugada(inputIndices);
-
-        if (exito) {
-            vista.mostrarMensaje(">>> Jugada bajada correctamente");
-        } else {
-            vista.mostrarMensaje(">>> Jugada inválida (verifica índices o reglas).");
-        }
-    }
-
-    private void manejarEngancheJuego() {
-        try {
-            Jugador actual = modelo.getJugadorActual();
-            List<Jugada> jugadasEnMesa = modelo.getAllJugadasEnMesa();
-
-            if (jugadasEnMesa.isEmpty()) {
-                vista.mostrarMensaje(">>> No hay jugadas en la mesa para enganchar.");
+    /** Pide el nombre hasta que el modelo lo acepte. */
+    private void unirseALaSala() throws RemoteException {
+        while (true) {
+            this.miNombre = vista.pedirNombre();
+            try {
+                this.miIndice = modelo.agregarJugador(miNombre);
                 return;
+            } catch (ReglaException e) {
+                vista.mostrarError(e.getMessage());
             }
+        }
+    }
 
-            vista.mostrarMensaje("Selecciona la carta de tu mano que quieres enganchar: ");
-            int indiceCartaUsuario = vista.pedirIndiceCartaDescarte(actual.getCantidadCartas());
-            int indiceCartaModelo = indiceCartaUsuario - 1;
-
-            int indiceJugadaUsuario = vista.pedirIndiceJugadaObjetivo(jugadasEnMesa);
-            int indiceJugadaModelo = indiceJugadaUsuario - 1;
-
-            boolean exito = modelo.engancharCarta(indiceJugadaModelo, indiceCartaModelo);
-            if (exito) {
-                vista.mostrarMensaje(">>> Carta enganchada exitosamente ");
-                if (actual.getCantidadCartas() == 0) {
-                    //actualizar(Evento.JUEGO_TERMINADO);
-                }
-            } else {
-                vista.mostrarMensaje(">>> No se pudo enganchar. La carta no cumple la secuencia o el palo.");
+    /** El anfitrión retoma la partida guardada o configura una nueva. */
+    private void prepararPartida() throws RemoteException {
+        List<String> guardados = modelo.getNombresPartidaGuardada();
+        if (!guardados.isEmpty() && vista.pedirContinuarPartida(guardados)) {
+            try {
+                modelo.retomarPartidaGuardada();
+                return;
+            } catch (ReglaException e) {
+                vista.mostrarError(e.getMessage());
             }
-
-        } catch (RemoteException e) {
-            vista.mostrarMensaje("=============================================");
-            vista.mostrarMensaje("ERROR: Se perdió la conexión al intentar enganchar la carta.");
-            vista.mostrarMensaje("Detalle: " + e.getMessage());
-            vista.mostrarMensaje("=============================================");
         }
+        elegirModoDeJuego();
     }
 
-    private boolean manejarDescarte(Jugador actual) {
-        try {
-            int indiceUsuario = vista.pedirIndiceCartaDescarte(actual.getCantidadCartas());
-            int indiceModelo = indiceUsuario - 1;
+    private void refrescarLobby() throws RemoteException {
+        vista.mostrarLobby(modelo.getJugadores(), miIndice,
+                modelo.getNombresEsperados(), modelo.getRanking());
+    }
 
-            boolean exito = modelo.descartar(indiceModelo);
+    private void elegirModoDeJuego() throws RemoteException {
+        Modalidad modo = vista.pedirModoJuego();
+        int limite = (modo == Modalidad.PUNTOS) ? vista.pedirPuntajeLimite() : 0;
+        modelo.configurarModoLobby(modo, limite);
+    }
 
-            if (exito) {
-                vista.mostrarMensaje(">>> Has descartado correctamente.");
-                if (actual.getCantidadCartas() == 0) {
-                    return true;
-                }
-                return true;
-            } else {
-                vista.mostrarMensaje(">>> Error: No se pudo descartar la carta. Verifica el índice.");
-                return false;
+    //----- TURNO -----
+    // "aviso" es lo que hay que contarle al usuario después de redibujar la pantalla
+    private void atenderTurno(Runnable aviso) throws RemoteException {
+        if (modelo.isJuegoTerminado()) return;
+
+        if (modelo.getIndiceJugadorActual() != miIndice) {
+            refrescarEstadoEspera();
+            aviso.run();
+            return;
+        }
+        jugarMiTurno(aviso);
+    }
+
+    private void jugarMiTurno(Runnable aviso) throws RemoteException {
+        // El modelo dice cuándo cambió el turno y en qué fase está
+        int turno = modelo.getNumeroTurno();
+        while (!modelo.isJuegoTerminado() && modelo.getNumeroTurno() == turno) {
+            refrescarEstadoMiTurno();
+            aviso.run();
+            try {
+                aviso = modelo.getFaseTurno() == FaseTurno.ROBAR ? robarCarta() : jugarCartas();
+            } catch (ReglaException e) {
+                String motivo = e.getMessage();
+                aviso = () -> vista.mostrarError(motivo);
             }
-        } catch (RemoteException e) {
-            vista.mostrarMensaje("=============================================");
-            vista.mostrarMensaje("ERROR: Se perdió la conexión al intentar enganchar la carta.");
-            vista.mostrarMensaje("Detalle: " + e.getMessage());
-            vista.mostrarMensaje("=============================================");
-            return false;
         }
     }
 
-    //GETTERS Y SETTERS
-    public String getJuegosBajadosString() {
-        StringBuilder sb = new StringBuilder();
-        sb.append("--- JUGADAS BAJADAS (Mesa) ---\n");
+    private Runnable robarCarta() throws RemoteException, ReglaException {
+        Carta carta = vista.pedirOpcionRobar() == OpcionRobo.MAZO
+                ? modelo.robarDelMazo(miIndice)
+                : modelo.robarDelPozo(miIndice);
+        return () -> vista.mostrarCartaRobada(carta);
+    }
 
-        try {
-            for (Jugador j : modelo.getJugadores()) {
-                if (!j.getJugadasBajadas().isEmpty()) {
-                    sb.append("  Jugador: ").append(j.getNombre()).append("\n");
-                    for (Jugada jugada : j.getJugadasBajadas()) {
-                        sb.append("    - ").append(jugada.toString()).append("\n");
-                    }
-                }
+    private Runnable jugarCartas() throws RemoteException, ReglaException {
+        return switch (vista.pedirAccion()) {
+            case BAJAR -> bajarJugada();
+            case DESCARTAR -> descartar();
+            case ENGANCHAR -> engancharCarta();
+        };
+    }
+
+    private Runnable bajarJugada() throws RemoteException, ReglaException {
+        List<Integer> cartas = vista.pedirCartasABajar(cantidadDeMisCartas());
+        if (cartas.isEmpty()) {
+            return vista::mostrarAccionCancelada;
+        }
+        modelo.bajarJugada(miIndice, new ArrayList<>(cartas));
+        return vista::mostrarJugadaBajada;
+    }
+
+    private Runnable descartar() throws RemoteException, ReglaException {
+        int carta = vista.pedirCartaADescartar(cantidadDeMisCartas());
+        if (carta == IVista.CANCELADO) {
+            return vista::mostrarAccionCancelada;
+        }
+        modelo.descartar(miIndice, carta);
+        return vista::mostrarDescarte;
+    }
+
+    private Runnable engancharCarta() throws RemoteException, ReglaException {
+        List<Jugada> jugadasEnMesa = modelo.getAllJugadasEnMesa();
+        if (jugadasEnMesa.isEmpty()) {
+            return vista::mostrarSinJugadasEnMesa;
+        }
+        int carta = vista.pedirCartaAEnganchar(cantidadDeMisCartas());
+        if (carta == IVista.CANCELADO) {
+            return vista::mostrarAccionCancelada;
+        }
+        int jugada = vista.pedirJugadaDestino(jugadasEnMesa);
+        if (jugada == IVista.CANCELADO) {
+            return vista::mostrarAccionCancelada;
+        }
+        modelo.engancharCarta(miIndice, jugada, carta);
+        return vista::mostrarEnganche;
+    }
+
+    private int cantidadDeMisCartas() throws RemoteException {
+        return modelo.getJugadores().get(miIndice).getCantidadCartas();
+    }
+
+    //----- PANTALLAS -----
+    private void refrescarEstadoMiTurno() throws RemoteException {
+        vista.mostrarMiTurno(modelo.getTopePozo(), modelo.getCantidadCartasMazo(),
+                modelo.getJugadores(), miIndice);
+    }
+
+    private void refrescarEstadoEspera() throws RemoteException {
+        vista.mostrarEsperandoTurno(modelo.getTopePozo(), modelo.getCantidadCartasMazo(),
+                modelo.getJugadores(), miIndice, modelo.getIndiceJugadorActual());
+    }
+
+    /** Si el que juega es otro, actualiza la pantalla de espera contando qué hizo. */
+    private void avisarJugadaAjena(Evento evento) throws RemoteException {
+        if (miIndice < 0 || modelo.getIndiceJugadorActual() == miIndice) return;
+
+        refrescarEstadoEspera();
+        vista.mostrarJugadaAjena(modelo.getJugadorActual().getNombre(), evento);
+    }
+
+    //----- AVISOS DEL MODELO (Observer) -----
+    private interface Tarea {
+        void ejecutar() throws RemoteException;
+    }
+
+    private void encolar(Tarea tarea) {
+        colaDeVista.execute(() -> {
+            try {
+                tarea.ejecutar();
+            } catch (RemoteException e) {
+                vista.mostrarErrorConexion(e.getMessage());
             }
-        } catch (RemoteException e) {
-            e.printStackTrace();
-        }
-        return sb.toString();
+        });
     }
-
-    public boolean getJuegoFinalizado(){
-        try {
-            return modelo.isJuegoTerminado();
-        } catch (RemoteException e) {
-            e.printStackTrace();
-            return false;
-        }
-    }
-
-    private Jugador getGanador() {
-        try {
-            return modelo.getJugadores().stream()
-                    .filter(Jugador::sinCartas)
-                    .findFirst()
-                    .orElse(modelo.getJugadorActual());
-        } catch (RemoteException e) {
-            e.printStackTrace();
-            return null;
-        }
-    }
-
 
     @Override
     public <T extends IObservableRemoto> void setModeloRemoto(T modeloRemoto) throws RemoteException {
@@ -253,73 +217,57 @@ public class Controlador implements IControladorRemoto {
     public void actualizar(IObservableRemoto modelo, Object cambio) throws RemoteException {
         // La librería rmimvc entrega como 'cambio' el objeto que el modelo
         // pasó a notificarObservadores(). Lo casteamos al enum Evento.
-        if (!(cambio instanceof Evento)) return;
-        Evento evento = (Evento) cambio;
+        if (!(cambio instanceof Evento evento)) return;
 
         switch (evento) {
             case NUEVO_JUGADOR_CONECTADO:
-                // Un nuevo jugador se unió a la sala de espera
-                vista.mostrarMensaje("Un nuevo jugador se ha conectado. Jugadores: " + getCantidadJugadores());
-                break;
-
-            case INICIO_PARTIDA:
-                // El servidor inició la ronda: arrancamos el bucle de juego
-                vista.mostrarMensaje("\n¡La partida ha comenzado!");
-                buclePrincipal();
-                break;
-
-            case TURNO_CAMBIADO:
-                // El servidor avanzó el turno; en modo RMI el bucle
-                // de cada cliente reacciona a este evento.
-                // (El buclePrincipal ya consulta getJugadorActual en cada iteración)
-                break;
-
-            case CARTA_ROBADA:
-                vista.mostrarMensaje("Se robó una carta del mazo/pozo.");
-                break;
-
-            case CARTA_DESCARTADA:
-                vista.mostrarMensaje("Se descartó una carta.");
-                break;
-
-            case JUGADA_BAJADA:
-                vista.mostrarMensaje("Se bajó una jugada a la mesa.");
-                break;
-
-            case RUMMY_DETECTADO:
-                vista.mostrarMensaje(">>> ¡¡RUMMY!! ¡¡EL JUGADOR BAJÓ TODO DE GOLPE!! (Puntos x2)");
-                break;
-
-            case FIN_DE_RONDA:
-                // El modelo ya calculó los puntos; le pedimos a la vista que los muestre
-                vista.mostrarPuntajesParciales(this.modelo.getJugadores());
-                break;
-
-            case JUEGO_TERMINADO:
-                try {
-                    Jugador ganador = getGanador();
-                    String nombre = (ganador != null) ? ganador.getNombre() : "desconocido";
-                    vista.mostrarMensaje("=============================================");
-                    vista.mostrarMensaje("== ¡El juego terminó! El ganador es: " + nombre + " ==");
-                    vista.mostrarMensaje("=============================================");
-                    vista.mostrarMensaje("= GRACIAS POR JUGAR AL RUMMY, VUELVA PRONTO =");
-                } catch (Exception e) {
-                    vista.mostrarMensaje("El juego ha terminado.");
+            case JUGADOR_LISTO:
+                if (enSalaDeEspera && !this.modelo.isJuegoIniciado()) {
+                    refrescarLobby();
                 }
                 break;
 
-            default:
-                // Eventos futuros que aún no tienen manejo en la vista
+            case INICIO_PARTIDA:
+                enSalaDeEspera = false;
+                // Al retomar una partida el orden de turnos puede ser otro que el de entrada
+                miIndice = this.modelo.getIndiceJugador(miNombre);
+                encolar(() -> atenderTurno(vista::mostrarComienzoDeRonda));
                 break;
-        }
-    }
 
-    public int getCantidadJugadores() {
-        try {
-            return this.modelo.getJugadores().size();
-        } catch (RemoteException e) {
-            e.printStackTrace();
-            return -1;
+            case TURNO_CAMBIADO:
+                encolar(() -> atenderTurno(() -> { }));
+                break;
+
+            case CARTA_ROBADA:
+            case CARTA_DESCARTADA:
+            case JUGADA_BAJADA:
+                avisarJugadaAjena(evento);
+                break;
+
+            case ERROR_GUARDADO:
+                vista.mostrarErrorGuardado();
+                break;
+
+            case MAZO_RECICLADO:
+                vista.mostrarMazoReciclado();
+                break;
+
+            case RUMMY_DETECTADO:
+                String quienCorto = this.modelo.getJugadorActual().getNombre();
+                encolar(() -> vista.mostrarRummy(quienCorto));
+                break;
+
+            case FIN_DE_RONDA:
+                // Se leen los puntajes ahora y se muestran cuando la vista esté libre
+                List<Jugador> puntajes = this.modelo.getJugadores();
+                encolar(() -> vista.mostrarPuntajesParciales(puntajes));
+                break;
+
+            case JUEGO_TERMINADO:
+                String ganador = this.modelo.getGanador().getNombre();
+                List<PuntajeRanking> ranking = this.modelo.getRanking();
+                encolar(() -> vista.mostrarGanador(ganador, ranking));
+                break;
         }
     }
 }

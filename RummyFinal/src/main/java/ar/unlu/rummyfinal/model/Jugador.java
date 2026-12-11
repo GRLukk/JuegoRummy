@@ -1,20 +1,24 @@
 package ar.unlu.rummyfinal.model;
 
 import java.io.Serializable;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public class Jugador implements Serializable {
+    private static final long serialVersionUID = 1L;
     private String nombre;
-    private ArrayList<Carta> mano;
-    private ArrayList<Jugada> jugadasBajadas;
+    // CopyOnWriteArrayList: RMI puede copiar la lista mientras el juego la modifica
+    private final List<Carta> mano;
+    private final List<Jugada> jugadasBajadas;
     private int puntajeAcumulado; //para las cartas no ligadas
     private boolean bajoEnTurnosAnteriores;
+    private boolean listo;
 
     public Jugador(String nombre) {
         this.nombre = nombre;
-        this.mano = new ArrayList<>();
-        this.jugadasBajadas = new ArrayList<>();
+        this.mano = new CopyOnWriteArrayList<>();
+        this.jugadasBajadas = new CopyOnWriteArrayList<>();
+        this.listo = false;
     }
 
     //METODOS DE CARTAS SOBRE EL JUGADOR
@@ -63,13 +67,19 @@ public class Jugador implements Serializable {
     }
 
     public void marcarQueYaBajoCartas() {
-        if (!this.jugadasBajadas.isEmpty()) {
-            this.bajoEnTurnosAnteriores = true;
-        }
+        this.bajoEnTurnosAnteriores = true;
     }
 
     public boolean sinCartas() {
         return mano.isEmpty();
+    }
+
+    public boolean isListo() {
+        return listo;
+    }
+
+    public void marcarListo() {
+        this.listo = true;
     }
 
     //GETTERS Y SETTERS
@@ -81,7 +91,7 @@ public class Jugador implements Serializable {
         return puntajeAcumulado;
     }
 
-    public ArrayList<Carta> getMano() {
+    public List<Carta> getMano() {
         return this.mano;
     }
 
@@ -89,7 +99,7 @@ public class Jugador implements Serializable {
         return nombre;
     }
 
-    public ArrayList<Jugada> getJugadasBajadas() {
+    public List<Jugada> getJugadasBajadas() {
         return this.jugadasBajadas;
     }
 

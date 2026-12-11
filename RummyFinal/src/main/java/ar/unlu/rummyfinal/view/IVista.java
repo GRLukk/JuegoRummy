@@ -2,35 +2,90 @@ package ar.unlu.rummyfinal.view;
 
 import ar.unlu.rummyfinal.controller.Controlador;
 import ar.unlu.rummyfinal.model.Carta;
+import ar.unlu.rummyfinal.model.Evento;
 import ar.unlu.rummyfinal.model.Jugada;
 import ar.unlu.rummyfinal.model.Jugador;
+import ar.unlu.rummyfinal.model.Modalidad;
+import ar.unlu.rummyfinal.model.PuntajeRanking;
 
 import java.util.List;
 
+/**
+ * Contrato entre el controlador y las vistas.
+ * El controlador dice QUÉ mostrar o pedir; cada vista decide CÓMO hacerlo.
+ * Las posiciones que devuelven los métodos "pedir" empiezan en 0.
+ */
 public interface IVista {
-    List<Jugador> pedirDatosJugadores();
+    /** Valor devuelto cuando el usuario cancela una elección. */
+    int CANCELADO = -1;
+
+    void setControlador(Controlador controlador);
+
+    //----- PEDIDOS AL USUARIO (esperan la respuesta) -----
+    String pedirNombre();
+
+    Modalidad pedirModoJuego();
+
+    /** true si el anfitrión quiere retomar la partida guardada. */
+    boolean pedirContinuarPartida(List<String> nombresGuardados);
 
     int pedirPuntajeLimite();
 
-    int pedirModoJuego();
+    void esperarListo();
 
-    void mostrarEstadoJuego(Carta topePozo, int cantidadCartasMazo, String juegosBajadosString, Jugador actual);
+    OpcionRobo pedirOpcionRobar();
 
-    int pedirOpcionRobar();
+    Accion pedirAccion();
 
-    int pedirOpcionDescarte();
+    /** Lista vacía si el usuario cancela. */
+    List<Integer> pedirCartasABajar(int cantidadCartas);
 
-    void limpiarConsola();
+    int pedirCartaADescartar(int cantidadCartas);
 
-    void mostrarMensaje(String s);
+    int pedirCartaAEnganchar(int cantidadCartas);
 
-    String pedirIndicesCartasBajada(int cantidadCartas);
+    int pedirJugadaDestino(List<Jugada> jugadasEnMesa);
 
-    int pedirIndiceCartaDescarte(int cantidadCartas);
+    //----- PANTALLAS -----
+    /** nombresEsperados viene vacía si la partida es nueva. */
+    void mostrarLobby(List<Jugador> jugadores, int miIndice, List<String> nombresEsperados,
+                      List<PuntajeRanking> ranking);
 
-    int pedirIndiceJugadaObjetivo(List<Jugada> jugadasEnMesa);
+    void mostrarMiTurno(Carta topePozo, int cartasEnMazo, List<Jugador> jugadores, int miIndice);
+
+    void mostrarEsperandoTurno(Carta topePozo, int cartasEnMazo, List<Jugador> jugadores,
+                               int miIndice, int indiceJugadorActual);
 
     void mostrarPuntajesParciales(List<Jugador> jugadores);
 
-    void setControlador(Controlador controlador);
+    void mostrarGanador(String nombre, List<PuntajeRanking> ranking);
+
+    //----- AVISOS -----
+    void mostrarEsAnfitrion();
+
+    void mostrarComienzoDeRonda();
+
+    void mostrarCartaRobada(Carta carta);
+
+    void mostrarJugadaBajada();
+
+    void mostrarDescarte();
+
+    void mostrarEnganche();
+
+    void mostrarSinJugadasEnMesa();
+
+    void mostrarAccionCancelada();
+
+    void mostrarJugadaAjena(String nombre, Evento evento);
+
+    void mostrarMazoReciclado();
+
+    void mostrarErrorGuardado();
+
+    void mostrarRummy(String nombre);
+
+    void mostrarError(String motivo);
+
+    void mostrarErrorConexion(String detalle);
 }

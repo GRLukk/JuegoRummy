@@ -60,14 +60,12 @@ public class Menu extends Application {
 
     /**
      * Vista Consola: abre una ventana JavaFX que emula la terminal.
-     * La I/O de VistaConsola se redirige hacia el TextArea y el TextField
-     * de VentanaConsola (ver VentanaConsola.LineQueue y TextAreaOutputStream).
      */
     @FXML
     private void abrirVistaConsola() {
         try {
-            VentanaConsola vista = new VentanaConsola();
-            vista.mostrar("Jugador");    // abre la ventana (estamos en el hilo FX)
+            VistaConsola vista = new VistaConsola();
+            vista.mostrar();    // abre la ventana (estamos en el hilo FX)
 
             Controlador controlador = new Controlador(vista);
             vista.setControlador(controlador);
@@ -75,6 +73,10 @@ public class Menu extends Application {
             cliente.iniciar(controlador);
 
             menuStage.close();
+
+            Thread hiloLobby = new Thread(controlador::iniciarLobby, "rummy-lobby-consola");
+            hiloLobby.setDaemon(true);
+            hiloLobby.start();
         } catch (IOException e) {
             mostrarError("Error al abrir consola",
                     "No se pudo cargar el FXML.\nDetalle: " + e.getMessage());
@@ -104,6 +106,10 @@ public class Menu extends Application {
             cliente.iniciar(controlador);
 
             menuStage.close();
+
+            Thread hiloLobby = new Thread(controlador::iniciarLobby, "rummy-lobby-grafica");
+            hiloLobby.setDaemon(true);
+            hiloLobby.start();
         } catch (IOException e) {
             mostrarError("Error al abrir la vista gráfica",
                     "No se pudo cargar el FXML.\nDetalle: " + e.getMessage());

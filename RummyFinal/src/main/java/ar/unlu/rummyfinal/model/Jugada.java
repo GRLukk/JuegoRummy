@@ -1,16 +1,16 @@
 package ar.unlu.rummyfinal.model;
 
 import java.io.Serializable;
-import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public abstract class Jugada implements Serializable {
-    protected ArrayList<Carta> cartas;
+    private static final long serialVersionUID = 1L;
+    protected List<Carta> cartas;
 
     public Jugada() {
-        this.cartas = new ArrayList<>();
+        this.cartas = new CopyOnWriteArrayList<>();
     }
 
     protected void ordenar() {
@@ -23,6 +23,7 @@ public abstract class Jugada implements Serializable {
         this.cartas.add(carta);
 
         if (this.esValida()) {
+            ordenar();
             return true;
         }
         this.cartas.remove(carta);
@@ -35,26 +36,12 @@ public abstract class Jugada implements Serializable {
         ordenar();
     }
 
-    public void setCartas(ArrayList<Carta> cartas) {
-        this.cartas = cartas;
+    public void setCartas(List<Carta> cartas) {
+        this.cartas = new CopyOnWriteArrayList<>(cartas);
         ordenar();
     }
 
     public List<Carta> getCartas() {
         return this.cartas;
-    }
-
-    @Override
-    public String toString() {
-        StringBuilder sb = new StringBuilder();
-        sb.append("Jugada [");
-        for (Carta c : cartas) {
-            sb.append(c.toString()).append(", ");
-        }
-        if (!cartas.isEmpty()) {
-            sb.setLength(sb.length() - 2);
-        }
-        sb.append("]");
-        return sb.toString();
     }
 }

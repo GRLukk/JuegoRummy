@@ -6,6 +6,9 @@ import java.util.Collections;
 import java.util.List;
 
 public class Mazo implements Serializable {
+    // Permite leer partidas guardadas aunque la clase se recompile
+    private static final long serialVersionUID = 1L;
+
     private ArrayList<Carta> cartas;
 
     public Mazo() {

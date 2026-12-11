@@ -4,6 +4,9 @@ import java.io.Serializable;
 import java.util.HashSet;
 
 public class Pierna extends Jugada implements Serializable {
+    // Permite leer partidas guardadas aunque la clase se recompile
+    private static final long serialVersionUID = 1L;
+
     @Override
     public boolean esValida() {
 

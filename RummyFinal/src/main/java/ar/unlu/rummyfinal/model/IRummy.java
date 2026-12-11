@@ -6,42 +6,45 @@ import java.rmi.RemoteException;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Lo único que un cliente puede pedirle al modelo: acciones de un jugador y consultas.
+ * El manejo de rondas, turnos y puntajes es interno de Rummy.
+ */
 public interface IRummy extends IObservableRemoto {
-    void configurarPartida(Modalidad modo, int limitePuntos) throws RemoteException;
+    //----- LOBBY -----
+    int agregarJugador(String nombreJugador) throws RemoteException, ReglaException;
 
-    void iniciarRonda() throws RemoteException;
+    void configurarModoLobby(Modalidad modo, int limitePuntos) throws RemoteException;
 
-    void procesarCorte(Jugador cortador) throws RemoteException;
+    void marcarListo(int indiceJugador) throws RemoteException, ReglaException;
 
-    void verificarLimiteDePuntos() throws RemoteException;
+    //----- PARTIDA GUARDADA -----
+    /** Jugadores de la partida guardada; vacía si no hay ninguna. */
+    List<String> getNombresPartidaGuardada() throws RemoteException;
 
-    //----- LOGICA DE TURNO -----
-    void siguienteTurno() throws RemoteException;
+    void retomarPartidaGuardada() throws RemoteException, ReglaException;
 
-    void avanzarTurno() throws RemoteException;
+    /** Jugadores que se esperan en la sala; vacía si la partida es nueva. */
+    List<String> getNombresEsperados() throws RemoteException;
 
-    void reciclarPilaDescarte() throws RemoteException;
+    int getIndiceJugador(String nombre) throws RemoteException;
 
-    //----- LOGICA DE ROBAR DEL POZO/MAZO -----
-    Carta robarDelMazo() throws RemoteException;
+    //----- ACCIONES DEL TURNO -----
+    Carta robarDelMazo(int indiceJugador) throws RemoteException, ReglaException;
 
-    Carta robarDelPozo() throws RemoteException;
+    Carta robarDelPozo(int indiceJugador) throws RemoteException, ReglaException;
 
-    //----- LOGICA DE BAJAR, DESCARTAR Y ENGANCHAR -----
-    boolean bajarJugada(ArrayList<Integer> indices) throws RemoteException;
+    void bajarJugada(int indiceJugador, ArrayList<Integer> indices) throws RemoteException, ReglaException;
 
-    boolean descartar(int indice) throws RemoteException;
+    void engancharCarta(int indiceJugador, int indiceJugadaGlobal, int indiceCartaMano)
+            throws RemoteException, ReglaException;
 
-    boolean engancharCarta(int indiceJugadaGlobal, int indiceCartaMano) throws RemoteException;
+    void descartar(int indiceJugador, int indiceCarta) throws RemoteException, ReglaException;
 
-    //SETTERS Y GETTERS
-    void setGanador(Jugador ganador) throws RemoteException;
-
-    Jugador getJugadorEnTurno() throws RemoteException;
+    //----- CONSULTAS -----
+    List<PuntajeRanking> getRanking() throws RemoteException;
 
     List<Jugada> getAllJugadasEnMesa() throws RemoteException;
-
-    Jugador getJugadorConMenosPuntos() throws RemoteException;
 
     Carta getTopePozo() throws RemoteException;
 
@@ -49,7 +52,17 @@ public interface IRummy extends IObservableRemoto {
 
     List<Jugador> getJugadores() throws RemoteException;
 
+    Jugador getGanador() throws RemoteException;
+
     int getCantidadCartasMazo() throws RemoteException;
+
+    int getIndiceJugadorActual() throws RemoteException;
+
+    int getNumeroTurno() throws RemoteException;
+
+    FaseTurno getFaseTurno() throws RemoteException;
+
+    boolean isJuegoIniciado() throws RemoteException;
 
     boolean isJuegoTerminado() throws RemoteException;
 }

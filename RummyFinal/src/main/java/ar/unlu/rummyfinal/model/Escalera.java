@@ -6,6 +6,9 @@ import java.util.Comparator;
 import java.util.List;
 
 public class Escalera extends Jugada implements Serializable {
+    // Permite leer partidas guardadas aunque la clase se recompile
+    private static final long serialVersionUID = 1L;
+
     @Override
     public boolean esValida() {
         if (this.cartas.size() < 3) { return false; }

@@ -2,8 +2,11 @@ package ar.unlu.rummyfinal.view;
 
 import ar.unlu.rummyfinal.controller.Controlador;
 import ar.unlu.rummyfinal.model.Carta;
+import ar.unlu.rummyfinal.model.Evento;
 import ar.unlu.rummyfinal.model.Jugada;
 import ar.unlu.rummyfinal.model.Jugador;
+import ar.unlu.rummyfinal.model.Modalidad;
+import ar.unlu.rummyfinal.model.PuntajeRanking;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -83,73 +86,142 @@ public class VistaGrafica implements IVista {
     }
 
     // =========================================================
-    // IVista — métodos de visualización (no bloqueantes)
+    // IVista — pantallas (no bloqueantes)
     // =========================================================
 
     @Override
-    public void mostrarEstadoJuego(Carta topePozo, int cantidadCartasMazo,
-                                    String jugadasEnMesa, Jugador actual) {
-        // Capturamos la mano antes del lambda para evitar llamadas RMI dentro de runLater
-        List<Carta> mano = actual.getMano();
-        String turnoLabel = actual.getNombre()
-                + (actual.haBajadoEnTurnosAnteriores() ? "  (ya abrió)" : "  (busca rummy)");
-        String manoTexto = construirTextoMano(mano);
+    public void mostrarMiTurno(Carta topePozo, int cartasEnMazo, List<Jugador> jugadores, int miIndice) {
+        Jugador yo = jugadores.get(miIndice);
+        String turno = "Turno: " + yo.getNombre()
+                + (yo.haBajadoEnTurnosAnteriores() ? "  (ya abrió)" : "  (busca rummy)");
+        actualizarTablero(turno, topePozo, cartasEnMazo, jugadores, yo);
+    }
+
+    @Override
+    public void mostrarEsperandoTurno(Carta topePozo, int cartasEnMazo, List<Jugador> jugadores,
+                                      int miIndice, int indiceJugadorActual) {
+        String turno = "Esperando turno de: " + jugadores.get(indiceJugadorActual).getNombre();
+        Platform.runLater(this::deshabilitarTodos);
+        actualizarTablero(turno, topePozo, cartasEnMazo, jugadores, jugadores.get(miIndice));
+    }
+
+    private void actualizarTablero(String turno, Carta topePozo, int cartasEnMazo,
+                                   List<Jugador> jugadores, Jugador yo) {
+        String pozo = topePozo != null ? FormatoVista.carta(topePozo) : "vacío";
+        String mesa = FormatoVista.mesa(jugadores);
+        String mano = FormatoVista.mano(yo.getMano());
 
         Platform.runLater(() -> {
-            lblJugadorActual.setText("Turno: " + turnoLabel);
-            lblMazo.setText(cantidadCartasMazo + " cartas");
-            lblPozo.setText(topePozo != null ? topePozo.toString() : "vacío");
-            txtMesa.setText(jugadasEnMesa);
-            txtMano.setText(manoTexto);
+            lblJugadorActual.setText(turno);
+            lblMazo.setText(cartasEnMazo + " cartas");
+            lblPozo.setText(pozo);
+            txtMesa.setText(mesa);
+            txtMano.setText(mano);
         });
     }
 
     @Override
-    public void mostrarMensaje(String mensaje) {
-        Platform.runLater(() -> txtLog.appendText(mensaje + "\n"));
-    }
-
-    @Override
-    public void limpiarConsola() {
-        Platform.runLater(() -> txtLog.clear());
+    public void mostrarLobby(List<Jugador> jugadores, int miIndice, List<String> nombresEsperados,
+                             List<PuntajeRanking> ranking) {
+        String texto = FormatoVista.lobby(jugadores, miIndice, nombresEsperados, ranking);
+        Platform.runLater(() -> {
+            deshabilitarTodos();
+            lblJugadorActual.setText("Sala de espera");
+            txtMesa.setText(texto);
+        });
     }
 
     @Override
     public void mostrarPuntajesParciales(List<Jugador> jugadores) {
+        String tabla = FormatoVista.puntajes(jugadores);
         // Bloqueamos hasta que el usuario cierre el diálogo
         ejecutarEnFxYEsperar(() -> {
-            StringBuilder sb = new StringBuilder();
-            for (Jugador j : jugadores) {
-                sb.append(String.format("%-15s %d puntos%n",
-                        j.getNombre(), j.getPuntajeAcumulado()));
-            }
             Alert alert = new Alert(Alert.AlertType.INFORMATION);
             alert.setTitle("Fin de ronda");
             alert.setHeaderText("Tabla de puntajes acumulados");
-            alert.setContentText(sb.toString());
+            alert.setContentText(tabla);
             alert.showAndWait();
             return null;
         });
     }
 
+    @Override
+    public void mostrarGanador(String nombre, List<PuntajeRanking> ranking) {
+        String tabla = FormatoVista.ranking(ranking);
+        Platform.runLater(() -> {
+            deshabilitarTodos();
+            txtMesa.setText(tabla);
+            lblJugadorActual.setText("¡El juego terminó! Ganador: " + nombre);
+        });
+        registrar("¡El juego terminó! El ganador es: " + nombre + ". ¡Gracias por jugar!");
+    }
+
     // =========================================================
-    // IVista — métodos de configuración (bloqueantes con diálogo)
+    // IVista — avisos (van al panel de mensajes)
+    // =========================================================
+
+    private void registrar(String mensaje) {
+        Platform.runLater(() -> txtLog.appendText(mensaje + "\n"));
+    }
+
+    @Override public void mostrarEsAnfitrion()         { registrar("Sos el anfitrión de la sala."); }
+    @Override public void mostrarComienzoDeRonda()     { registrar("¡Comienza la ronda!"); }
+    @Override public void mostrarCartaRobada(Carta c)  { registrar("Robaste un " + FormatoVista.carta(c)); }
+    @Override public void mostrarJugadaBajada()        { registrar("Jugada bajada correctamente."); }
+    @Override public void mostrarDescarte()            { registrar("Has descartado correctamente."); }
+    @Override public void mostrarEnganche()            { registrar("Carta enganchada exitosamente."); }
+    @Override public void mostrarSinJugadasEnMesa()    { registrar("No hay jugadas en la mesa para enganchar."); }
+    @Override public void mostrarAccionCancelada()     { registrar("Acción cancelada."); }
+    @Override public void mostrarMazoReciclado()       { registrar("Se acabó el mazo: se mezcló el pozo."); }
+    @Override public void mostrarRummy(String nombre)  { registrar("¡¡RUMMY de " + nombre + "!! (Puntos x2)"); }
+    @Override public void mostrarErrorGuardado()       { registrar("ERROR: no se pudo guardar en el servidor."); }
+    @Override public void mostrarError(String motivo)  { registrar(">>> " + motivo); }
+
+    @Override
+    public void mostrarJugadaAjena(String nombre, Evento evento) {
+        registrar(FormatoVista.jugadaAjena(nombre, evento));
+    }
+
+    @Override
+    public void mostrarErrorConexion(String detalle) {
+        registrar("ERROR: Se perdió la conexión con el servidor. " + detalle);
+    }
+
+    // =========================================================
+    // IVista — configuración (bloqueantes con diálogo)
     // =========================================================
 
     @Override
-    public int pedirModoJuego() {
-        return ejecutarEnFxYEsperarInt(() -> {
-            ChoiceDialog<String> dialog = new ChoiceDialog<>(
-                    "Expres", List.of("Trampa", "Expres", "Puntos"));
+    public String pedirNombre() {
+        String nombre = ejecutarEnFxYEsperarStr(() -> {
+            while (true) {
+                TextInputDialog dialog = new TextInputDialog("Jugador");
+                dialog.setTitle("Rummy — Ingreso al Lobby");
+                dialog.setHeaderText("Ingresá tu nombre para unirte a la partida:");
+                dialog.setContentText("Nombre (1-15 caracteres):");
+                Optional<String> res = dialog.showAndWait();
+                if (res.isPresent() && FormatoVista.nombreValido(res.get().trim())) {
+                    return res.get().trim();
+                }
+            }
+        });
+        Platform.runLater(() -> stage.setTitle("Rummy — Vista Gráfica (" + nombre + ")"));
+        return nombre;
+    }
+
+    @Override
+    public Modalidad pedirModoJuego() {
+        String elegido = ejecutarEnFxYEsperarStr(() -> {
+            ChoiceDialog<String> dialog = new ChoiceDialog<>("Exprés", List.of("Trampa", "Exprés", "Puntos"));
             dialog.setTitle("Modo de juego");
             dialog.setHeaderText("Seleccione el modo de juego");
-            Optional<String> result = dialog.showAndWait();
-            return switch (result.orElse("Expres")) {
-                case "Trampa" -> 1;
-                case "Puntos" -> 3;
-                default       -> 2;
-            };
+            return dialog.showAndWait().orElse("Exprés");
         });
+        return switch (elegido) {
+            case "Trampa" -> Modalidad.TRAMPA;
+            case "Puntos" -> Modalidad.PUNTOS;
+            default -> Modalidad.EXPRES;
+        };
     }
 
     @Override
@@ -160,8 +232,7 @@ public class VistaGrafica implements IVista {
             dialog.setHeaderText("Ingrese el puntaje límite para terminar la partida:");
             dialog.setContentText("Límite (1-1000):");
             try {
-                int val = Integer.parseInt(
-                        dialog.showAndWait().orElse("100").trim());
+                int val = Integer.parseInt(dialog.showAndWait().orElse("100").trim());
                 return (val >= 1 && val <= 1000) ? val : 100;
             } catch (NumberFormatException e) {
                 return 100;
@@ -170,90 +241,149 @@ public class VistaGrafica implements IVista {
     }
 
     @Override
-    public List<Jugador> pedirDatosJugadores() {
-        // En el flujo RMI cada jugador se une individualmente al servidor;
-        // este método no se usa normalmente. Se devuelve lista vacía.
-        return new ArrayList<>();
+    public boolean pedirContinuarPartida(List<String> nombresGuardados) {
+        String pregunta = "Hay una partida guardada de: " + String.join(", ", nombresGuardados)
+                + "\nSi empezás una nueva, se reemplaza.";
+        String respuesta = ejecutarEnFxYEsperarStr(() -> {
+            ButtonType continuar = new ButtonType("Continuar", ButtonBar.ButtonData.YES);
+            ButtonType nueva = new ButtonType("Partida nueva", ButtonBar.ButtonData.NO);
+            Alert alert = new Alert(Alert.AlertType.CONFIRMATION, pregunta, continuar, nueva);
+            alert.setTitle("Partida guardada");
+            alert.setHeaderText("¿Querés continuarla?");
+            return alert.showAndWait().orElse(nueva) == continuar ? "si" : "no";
+        });
+        return "si".equals(respuesta);
+    }
+
+    @Override
+    public void esperarListo() {
+        ejecutarEnFxYEsperar(() -> {
+            ButtonType btnListo = new ButtonType("Estoy Listo", ButtonBar.ButtonData.OK_DONE);
+            Alert alert = new Alert(Alert.AlertType.INFORMATION,
+                    "Presioná 'Estoy Listo' cuando quieras comenzar la partida.\n"
+                    + "El juego iniciará automáticamente cuando todos los jugadores estén listos (mínimo 2).",
+                    btnListo);
+            alert.setTitle("Sala de espera (Lobby)");
+            alert.setHeaderText("Esperando para iniciar la partida");
+            alert.showAndWait();
+            return null;
+        });
     }
 
     // =========================================================
-    // IVista — pedirOpcionRobar / pedirOpcionDescarte
-    //          (bloqueantes vía botones)
+    // IVista — acciones del turno (bloqueantes vía botones)
     // =========================================================
 
-    /**
-     * Habilita solo los botones de robar y espera que el usuario haga clic.
-     * @return 1 = Robar Mazo, 2 = Robar Pozo
-     */
     @Override
-    public int pedirOpcionRobar() {
+    public OpcionRobo pedirOpcionRobar() {
         respuestaPendiente = new CompletableFuture<>();
         Platform.runLater(() -> {
             habilitarSolo(btnRobarMazo, btnRobarPozo);
             txtLog.appendText("→ Elegí de dónde robar.\n");
         });
-        return esperarRespuestaInt();
+        return esperarRespuestaInt() == 2 ? OpcionRobo.POZO : OpcionRobo.MAZO;
     }
 
-    /**
-     * Habilita solo los botones de acción y espera que el usuario haga clic.
-     * @return 1 = Bajar Jugada, 2 = Descartar, 3 = Enganchar
-     */
     @Override
-    public int pedirOpcionDescarte() {
+    public Accion pedirAccion() {
         respuestaPendiente = new CompletableFuture<>();
         Platform.runLater(() -> {
             habilitarSolo(btnBajar, btnEnganchar, btnDescartar);
             txtLog.appendText("→ Elegí tu acción: Bajar, Enganchar o Descartar.\n");
         });
-        return esperarRespuestaInt();
+        return switch (esperarRespuestaInt()) {
+            case 2 -> Accion.DESCARTAR;
+            case 3 -> Accion.ENGANCHAR;
+            default -> Accion.BAJAR;
+        };
     }
 
     // =========================================================
-    // IVista — pedirIndice* (bloqueantes con diálogo de texto)
+    // IVista — elección de cartas (bloqueantes con diálogo)
     // =========================================================
 
     @Override
-    public String pedirIndicesCartasBajada(int cantidadCartas) {
+    public List<Integer> pedirCartasABajar(int cantidadCartas) {
+        List<Integer> posiciones = new ArrayList<>();
+        String error = "";
+        while (true) {
+            String entrada = pedirTexto("Bajar jugada", error
+                    + "Ingresá las cartas a bajar (del 1 al " + cantidadCartas + "), separadas por coma:");
+            if (entrada == null || entrada.isBlank()) {
+                return posiciones;
+            }
+            for (String parte : entrada.split(",")) {
+                int numero = aNumero(parte, cantidadCartas);
+                if (numero == CANCELADO) {
+                    posiciones.clear();
+                    break;
+                }
+                posiciones.add(numero - 1);
+            }
+            if (!posiciones.isEmpty()) {
+                return posiciones;
+            }
+            error = "Entrada inválida.\n";
+        }
+    }
+
+    @Override
+    public int pedirCartaADescartar(int cantidadCartas) {
+        return pedirPosicion("Descartar carta", "Carta a descartar", cantidadCartas);
+    }
+
+    @Override
+    public int pedirCartaAEnganchar(int cantidadCartas) {
+        return pedirPosicion("Enganchar carta", "Carta de tu mano a enganchar", cantidadCartas);
+    }
+
+    @Override
+    public int pedirJugadaDestino(List<Jugada> jugadasEnMesa) {
+        List<String> opciones = new ArrayList<>();
+        for (int i = 0; i < jugadasEnMesa.size(); i++) {
+            opciones.add((i + 1) + ". " + FormatoVista.jugada(jugadasEnMesa.get(i)));
+        }
+        return ejecutarEnFxYEsperarInt(() -> {
+            ChoiceDialog<String> dialog = new ChoiceDialog<>(opciones.get(0), opciones);
+            dialog.setTitle("Enganchar carta");
+            dialog.setHeaderText("Seleccioná la jugada donde querés enganchar tu carta:");
+            return dialog.showAndWait().map(opciones::indexOf).orElse(CANCELADO);
+        });
+    }
+
+    /** Devuelve null si el usuario cancela. */
+    private String pedirTexto(String titulo, String encabezado) {
         return ejecutarEnFxYEsperarStr(() -> {
-            TextInputDialog dialog = new TextInputDialog("1,2,3");
-            dialog.setTitle("Bajar jugada");
-            dialog.setHeaderText(
-                    "Ingresá los índices de las cartas a bajar\n(del 1 al "
-                    + cantidadCartas + "), separados por coma:");
+            TextInputDialog dialog = new TextInputDialog();
+            dialog.setTitle(titulo);
+            dialog.setHeaderText(encabezado);
             return dialog.showAndWait().orElse(null);
         });
     }
 
-    @Override
-    public int pedirIndiceCartaDescarte(int cantidadCartas) {
-        return ejecutarEnFxYEsperarInt(() -> {
-            TextInputDialog dialog = new TextInputDialog("1");
-            dialog.setTitle("Descartar carta");
-            dialog.setHeaderText(
-                    "Ingresá el índice de la carta a descartar (1 a " + cantidadCartas + "):");
-            try {
-                return Integer.parseInt(
-                        dialog.showAndWait().orElse("1").trim());
-            } catch (NumberFormatException e) {
-                return 1;
+    /** Pide el número de una carta; repite hasta que sea válido o se cancele. */
+    private int pedirPosicion(String titulo, String consigna, int cantidad) {
+        String error = "";
+        while (true) {
+            String entrada = pedirTexto(titulo, error + consigna + " (1 a " + cantidad + "):");
+            if (entrada == null || entrada.isBlank()) {
+                return CANCELADO;
             }
-        });
+            int numero = aNumero(entrada, cantidad);
+            if (numero != CANCELADO) {
+                return numero - 1;
+            }
+            error = "Número inválido.\n";
+        }
     }
 
-    @Override
-    public int pedirIndiceJugadaObjetivo(List<Jugada> jugadasEnMesa) {
-        return ejecutarEnFxYEsperarInt(() -> {
-            List<String> opciones = new ArrayList<>();
-            for (int i = 0; i < jugadasEnMesa.size(); i++) {
-                opciones.add((i + 1) + ". " + jugadasEnMesa.get(i).toString());
-            }
-            ChoiceDialog<String> dialog = new ChoiceDialog<>(opciones.get(0), opciones);
-            dialog.setTitle("Enganchar carta");
-            dialog.setHeaderText("Seleccioná la jugada donde querés enganchar tu carta:");
-            Optional<String> result = dialog.showAndWait();
-            return result.map(s -> opciones.indexOf(s) + 1).orElse(1);
-        });
+    private int aNumero(String texto, int maximo) {
+        try {
+            int numero = Integer.parseInt(texto.trim());
+            return (numero >= 1 && numero <= maximo) ? numero : CANCELADO;
+        } catch (NumberFormatException e) {
+            return CANCELADO;
+        }
     }
 
     // =========================================================
@@ -344,14 +474,4 @@ public class VistaGrafica implements IVista {
         try   { future.get(); }
         catch (Exception ignored) {}
     }
-
-    /** Construye la cadena numerada de la mano del jugador. */
-    private String construirTextoMano(List<Carta> mano) {
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < mano.size(); i++) {
-            sb.append(String.format("  %2d.  %s%n", i + 1, mano.get(i)));
-        }
-        return sb.toString();
-    }
 }
-
