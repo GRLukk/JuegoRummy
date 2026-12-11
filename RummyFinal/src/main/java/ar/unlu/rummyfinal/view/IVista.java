@@ -83,6 +83,9 @@ public interface IVista {
 
     void mostrarErrorGuardado();
 
+    /** Muestra el cartel con las reglas y espera a que el jugador lo cierre. */
+    void mostrarReglas();
+
     void mostrarRummy(String nombre);
 
     void mostrarError(String motivo);

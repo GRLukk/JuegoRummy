@@ -1,26 +1,31 @@
 package ar.unlu.rummyfinal.apps;
 
 import ar.edu.unlu.rmimvc.Util;
-import ar.unlu.rummyfinal.view.Menu;
+import ar.unlu.rummyfinal.view.VentanaMenu;
+import javafx.application.Application;
+import javafx.stage.Stage;
 
 import javax.swing.JOptionPane;
+import java.io.IOException;
 import java.util.ArrayList;
 
 /**
- * Punto de entrada del cliente.
- * Responsabilidad única: recoger los parámetros de conexión RMI mediante
- * diálogos JOptionPane y luego lanzar la aplicación JavaFX (Menu).
- *
- * Toda la lógica de selección de vista y de conexión vive en Menu.java.
+ * Punto de entrada del cliente: pide los datos de conexión y arranca JavaFX
+ * con la ventana del menú, donde se elige la vista (consola o gráfica).
  */
-public class AppCliente {
+public class AppCliente extends Application {
+    // Los guarda main() porque JavaFX crea su propia instancia de AppCliente para start()
+    private static String ipCliente;
+    private static int puertoCliente;
+    private static String ipServidor;
+    private static int puertoServidor;
 
     public static void main(String[] args) {
 
         // ---- 1. IP y puerto propios del cliente ----
         ArrayList<String> ips = Util.getIpDisponibles();
 
-        String ipCliente = (String) JOptionPane.showInputDialog(
+        String ip = (String) JOptionPane.showInputDialog(
                 null,
                 "Seleccione la IP en la que escuchará peticiones el cliente",
                 "IP del cliente",
@@ -29,7 +34,7 @@ public class AppCliente {
                 ips.toArray(),
                 null
         );
-        if (ipCliente == null) System.exit(0);   // el usuario cerró la ventana
+        if (ip == null) System.exit(0);   // el usuario cerró la ventana
 
         String portClienteStr = (String) JOptionPane.showInputDialog(
                 null,
@@ -43,7 +48,7 @@ public class AppCliente {
         if (portClienteStr == null) System.exit(0);
 
         // ---- 2. IP y puerto del servidor ----
-        String ipServidor = (String) JOptionPane.showInputDialog(
+        String ipDelServidor = (String) JOptionPane.showInputDialog(
                 null,
                 "Seleccione la IP en la que corre el servidor",
                 "IP del servidor",
@@ -52,7 +57,7 @@ public class AppCliente {
                 null,
                 null
         );
-        if (ipServidor == null) System.exit(0);
+        if (ipDelServidor == null) System.exit(0);
 
         String portServidorStr = (String) JOptionPane.showInputDialog(
                 null,
@@ -66,8 +71,6 @@ public class AppCliente {
         if (portServidorStr == null) System.exit(0);
 
         // ---- 3. Parsear puertos ----
-        int puertoCliente;
-        int puertoServidor;
         try {
             puertoCliente  = Integer.parseInt(portClienteStr.trim());
             puertoServidor = Integer.parseInt(portServidorStr.trim());
@@ -79,8 +82,15 @@ public class AppCliente {
             return;
         }
 
-        // ---- 4. Inyectar parámetros en Menu y lanzar JavaFX ----
-        Menu.configurar(ipCliente, puertoCliente, ipServidor, puertoServidor);
-        javafx.application.Application.launch(Menu.class, args);
+        ipCliente = ip;
+        ipServidor = ipDelServidor;
+
+        // ---- 4. Arrancar JavaFX: llama a start() ----
+        launch(args);
+    }
+
+    @Override
+    public void start(Stage ventana) throws IOException {
+        new VentanaMenu(ipCliente, puertoCliente, ipServidor, puertoServidor).mostrar(ventana);
     }
 }

@@ -231,6 +231,11 @@ public class Controlador implements IControladorRemoto {
                 enSalaDeEspera = false;
                 // Al retomar una partida el orden de turnos puede ser otro que el de entrada
                 miIndice = this.modelo.getIndiceJugador(miNombre);
+                // Solo en partidas nuevas: quien retoma una guardada ya conoce las reglas
+                // Se encola: el turno se dibuja recién cuando el jugador cierra el cartel
+                if (this.modelo.getNombresEsperados().isEmpty()) {
+                    encolar(vista::mostrarReglas);
+                }
                 encolar(() -> atenderTurno(vista::mostrarComienzoDeRonda));
                 break;
 

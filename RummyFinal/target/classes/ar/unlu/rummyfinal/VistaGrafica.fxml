@@ -146,6 +146,16 @@
                     prefWidth="135.0" prefHeight="40.0"
                     style="-fx-background-color: #b71c1c; -fx-text-fill: white;
                            -fx-font-size: 12; -fx-background-radius: 6; -fx-cursor: hand;"/>
+
+            <Separator orientation="VERTICAL" prefHeight="36.0"
+                       style="-fx-opacity: 0.4;"/>
+
+            <Button fx:id="btnReglas"
+                    text="Reglas"
+                    onAction="#onReglas"
+                    prefWidth="100.0" prefHeight="40.0"
+                    style="-fx-background-color: #37474f; -fx-text-fill: white;
+                           -fx-font-size: 12; -fx-background-radius: 6; -fx-cursor: hand;"/>
         </HBox>
     </bottom>
 

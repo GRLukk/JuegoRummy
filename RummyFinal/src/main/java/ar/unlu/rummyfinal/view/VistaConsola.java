@@ -63,6 +63,15 @@ public class VistaConsola implements IVista {
         txtInput.clear();
     }
 
+    @Override
+    public void mostrarReglas() {
+        try {
+            VentanaReglas.mostrarYEsperar(stage);
+        } catch (IOException e) {
+            escribir(">>> No se pudieron abrir las reglas: " + e.getMessage());
+        }
+    }
+
     //----- ENTRADA Y SALIDA -----
     private void escribir(String texto) {
         Platform.runLater(() -> txtOutput.appendText(texto + "\n"));

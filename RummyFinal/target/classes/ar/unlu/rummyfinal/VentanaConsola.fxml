@@ -10,7 +10,7 @@
 
 <!--
     VentanaConsola.fxml  –  Ventana que emula una terminal/consola
-    NO tiene fx:controller; se asigna con loader.setController(this) en VentanaConsola.mostrar().
+    NO tiene fx:controller; se asigna con loader.setController(this) en VistaConsola.mostrar().
 -->
 <BorderPane prefWidth="740.0" prefHeight="500.0"
             style="-fx-background-color: #0d1117;"
@@ -34,6 +34,11 @@
                    style="-fx-text-fill: #8b949e;
                           -fx-font-family: Consolas, 'Courier New', monospace;
                           -fx-font-size: 12;"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button text="Reglas" onAction="#onReglas" focusTraversable="false"
+                    style="-fx-background-color: #21262d; -fx-text-fill: #8b949e;
+                           -fx-font-family: Consolas, 'Courier New', monospace; -fx-font-size: 11;
+                           -fx-border-color: #30363d; -fx-border-radius: 4; -fx-background-radius: 4; -fx-cursor: hand;"/>
         </HBox>
     </top>
 
