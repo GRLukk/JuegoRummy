@@ -29,10 +29,23 @@ final class EstilosTablero {
 
     static final String FUENTE = "-fx-font-family: 'Segoe UI', 'Arial';";
 
-    static final String ETIQUETA_JUGADOR = "-fx-text-fill: white; -fx-font-size: 13; -fx-font-weight: bold;"
-            + "-fx-background-color: rgba(0, 0, 0, 0.5); -fx-background-radius: 12; -fx-padding: 3 12 3 12;";
-    static final String ETIQUETA_EN_TURNO = ETIQUETA_JUGADOR
-            + "-fx-text-fill: #1e1606; -fx-background-color: linear-gradient(to bottom, #f3d27a, #b8892c);";
+    /** Cartel de cada jugador: ícono, nombre y puntos (dorado si es su turno). */
+    static final String CARTEL_JUGADOR = "-fx-background-color: rgba(0, 0, 0, 0.5); -fx-background-radius: 14;"
+            + "-fx-padding: 3 12 3 5;";
+    static final String CARTEL_EN_TURNO = CARTEL_JUGADOR
+            + "-fx-background-color: linear-gradient(to bottom, #f3d27a, #b8892c);";
+    static final String NOMBRE_JUGADOR = "-fx-text-fill: white; -fx-font-size: 13; -fx-font-weight: bold;";
+    static final String NOMBRE_EN_TURNO = NOMBRE_JUGADOR + "-fx-text-fill: #1e1606;";
+
+    /** Filas de la sala de espera. */
+    static final String FILA_SALA = "-fx-background-color: rgba(255, 255, 255, 0.07); -fx-background-radius: 10;"
+            + "-fx-padding: 5 14 5 8;";
+    static final String NOMBRE_SALA = "-fx-text-fill: white; -fx-font-size: 15; -fx-font-weight: bold;";
+    static final String SALA_LISTO = "-fx-text-fill: #9be37f; -fx-font-size: 12; -fx-font-weight: bold;";
+    static final String SALA_ESPERANDO = "-fx-text-fill: #ecd9a0; -fx-font-size: 12; -fx-font-weight: bold;";
+
+    /** Oscurece el tablero detrás de la propuesta de empate. */
+    static final String CAPA_OSCURA = "-fx-background-color: rgba(0, 0, 0, 0.55);";
 
     static final String ROTULO = "-fx-text-fill: #ecd9a0; -fx-font-size: 11; -fx-font-weight: bold;";
     static final String CONTADOR = "-fx-text-fill: white; -fx-font-size: 13; -fx-font-weight: bold;"
@@ -94,6 +107,18 @@ final class EstilosTablero {
         boton.setCursor(Cursor.HAND);
         boton.hoverProperty().addListener((propiedad, antes, mouseEncima) ->
                 boton.setStyle(mouseEncima ? resaltado : normal));
+    }
+
+    /** Botón que es solo una imagen: brilla y crece un poco al pasar el mouse. */
+    static void darEstiloBotonIcono(Button boton) {
+        boton.setStyle("-fx-background-color: transparent; -fx-padding: 0;");
+        boton.setCursor(Cursor.HAND);
+        boton.hoverProperty().addListener((propiedad, antes, mouseEncima) -> {
+            boton.setEffect(mouseEncima ? brilloDorado() : sombraCarta());
+            boton.setScaleX(mouseEncima ? 1.08 : 1);
+            boton.setScaleY(mouseEncima ? 1.08 : 1);
+        });
+        boton.setEffect(sombraCarta());
     }
 
     /** Lugar vacío del pozo: un rectángulo punteado. */

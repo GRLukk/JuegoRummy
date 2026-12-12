@@ -13,6 +13,7 @@ public class Jugador implements Serializable {
     private int puntajeAcumulado; //para las cartas no ligadas
     private boolean bajoEnTurnosAnteriores;
     private boolean listo;
+    private boolean lider; // el líder de la sala elige el modo de juego
 
     public Jugador(String nombre) {
         this.nombre = nombre;
@@ -80,6 +81,14 @@ public class Jugador implements Serializable {
 
     public void marcarListo() {
         this.listo = true;
+    }
+
+    public boolean isLider() {
+        return lider;
+    }
+
+    public void setLider(boolean lider) {
+        this.lider = lider;
     }
 
     //GETTERS Y SETTERS

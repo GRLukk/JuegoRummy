@@ -12,6 +12,7 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
@@ -21,6 +22,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
 
 /**
@@ -28,16 +30,22 @@ import java.util.concurrent.LinkedBlockingQueue;
  *
  * El hilo de JavaFX pone en una cola cada línea que el usuario envía y el hilo
  * del juego la saca con take(), que espera hasta que haya una.
+ * Dos líneas no van a la cola: "empate", que propone un empate en cualquier momento,
+ * y la respuesta a un empate propuesto por otro.
  */
 public class VistaConsola implements IVista {
 
     @FXML private Label lblTitulo;
     @FXML private TextArea txtOutput;
     @FXML private TextField txtInput;
+    @FXML private Button btnSalir;
 
     private final BlockingQueue<String> entradas = new LinkedBlockingQueue<>();
     private Stage stage;
     private Controlador controlador;
+    /** Espera la respuesta (s/n) a un empate propuesto; null si no hay ninguno. */
+    private volatile CompletableFuture<Boolean> respuestaEmpate;
+    private volatile boolean partidaTerminada = false;
 
     /** Carga y muestra la ventana. Debe llamarse desde el hilo de JavaFX. */
     public void mostrar() throws IOException {
@@ -59,8 +67,29 @@ public class VistaConsola implements IVista {
     private void onEnviar() {
         String linea = txtInput.getText().trim();
         txtOutput.appendText("❯ " + linea + "\n");
-        entradas.add(linea);
         txtInput.clear();
+
+        CompletableFuture<Boolean> pregunta = respuestaEmpate;
+        if (pregunta != null) {
+            contestarEmpate(pregunta, linea);
+        } else if (linea.equalsIgnoreCase("empate")) {
+            controlador.proponerEmpate();
+        } else {
+            entradas.add(linea);
+        }
+    }
+
+    private void contestarEmpate(CompletableFuture<Boolean> pregunta, String linea) {
+        if (linea.equalsIgnoreCase("s") || linea.equalsIgnoreCase("n")) {
+            boolean acepto = linea.equalsIgnoreCase("s");
+            respuestaEmpate = null;
+            pregunta.complete(acepto);
+            if (acepto) {
+                escribir(">>> Aceptaste. Esperando la respuesta de los demás...");
+            }
+        } else {
+            escribir(">>> Respondé s (aceptar) o n (rechazar).");
+        }
     }
 
     @Override
@@ -82,6 +111,9 @@ public class VistaConsola implements IVista {
     }
 
     private String leerLinea() {
+        if (partidaTerminada) {
+            return ""; // la partida terminó en empate: no se espera nada más
+        }
         try {
             return entradas.take();
         } catch (InterruptedException e) {
@@ -104,7 +136,7 @@ public class VistaConsola implements IVista {
         while (true) {
             escribir(mensaje);
             int numero = aNumero(leerLinea(), maximo);
-            if (numero != CANCELADO) {
+            if (numero != CANCELADO || partidaTerminada) {
                 return numero;
             }
             escribir(">>> Error: ingresá un número del 1 al " + maximo + ".");
@@ -113,6 +145,9 @@ public class VistaConsola implements IVista {
 
     /** Pide una opción de una lista numerada; con Enter vacío se cancela. */
     private int pedirPosicion(String mensaje, int cantidad) {
+        if (partidaTerminada) {
+            return CANCELADO;
+        }
         while (true) {
             escribir(mensaje + " (1 a " + cantidad + ", Enter para cancelar): ");
             String linea = leerLinea();
@@ -244,6 +279,18 @@ public class VistaConsola implements IVista {
         return pedirPosicion("Jugada destino", jugadasEnMesa.size());
     }
 
+    @Override
+    public boolean pedirRespuestaEmpate(String nombreQuienPropone) {
+        CompletableFuture<Boolean> pregunta = new CompletableFuture<>();
+        respuestaEmpate = pregunta;
+        escribir("\n*****************************************************");
+        escribir("  El jugador " + nombreQuienPropone + " propone un empate.");
+        escribir("  Si todos aceptan, la partida termina sin ganador.");
+        escribir("  ¿Aceptás? (s / n)");
+        escribir("*****************************************************");
+        return pregunta.join();
+    }
+
     //----- PANTALLAS -----
     @Override
     public void mostrarLobby(List<Jugador> jugadores, int miIndice, List<String> nombresEsperados,
@@ -299,7 +346,18 @@ public class VistaConsola implements IVista {
         escribir("== ¡El juego terminó! El ganador es: " + nombre + " ==");
         escribir("=============================================");
         escribir(FormatoVista.ranking(ranking));
+        despedir();
+    }
+
+    /** Fin del juego: se despide y aparece el botón para cerrar. */
+    private void despedir() {
         escribir("= GRACIAS POR JUGAR AL RUMMY, VUELVA PRONTO =");
+        Platform.runLater(() -> btnSalir.setVisible(true));
+    }
+
+    @FXML
+    private void onSalir() {
+        controlador.salir();
     }
 
     //----- AVISOS -----
@@ -310,7 +368,7 @@ public class VistaConsola implements IVista {
 
     @Override
     public void mostrarComienzoDeRonda() {
-        escribir(">>> ¡Comienza la ronda!");
+        escribir(">>> ¡Comienza la ronda! (Escribí \"empate\" en cualquier momento para proponer un empate)");
     }
 
     @Override
@@ -361,6 +419,42 @@ public class VistaConsola implements IVista {
     @Override
     public void mostrarRummy(String nombre) {
         escribir(">>> ¡¡RUMMY de " + nombre + "!! (Puntos x2)");
+    }
+
+    //----- EMPATE -----
+    @Override
+    public void mostrarEsperandoRespuestasEmpate() {
+        escribir(">>> Propusiste un empate. Esperando la respuesta de los demás...");
+    }
+
+    @Override
+    public void mostrarEmpateRechazado(String nombreQuienRechazo) {
+        cerrarPreguntaEmpate();
+        escribir(">>> " + nombreQuienRechazo + " rechazó el empate. La partida sigue.");
+    }
+
+    @Override
+    public void mostrarEmpate(List<PuntajeRanking> ranking) {
+        partidaTerminada = true;
+        cerrarPreguntaEmpate();
+        entradas.add(""); // despierta al turno si estaba esperando una línea
+        limpiar();
+        escribir("=============================================");
+        escribir("==   ¡EMPATE! Todos aceptaron el empate.   ==");
+        escribir("==  La partida terminó sin ganador y no    ==");
+        escribir("==  se sumaron puntos.                     ==");
+        escribir("=============================================");
+        escribir(FormatoVista.ranking(ranking));
+        despedir();
+    }
+
+    /** Si quedó una pregunta de empate sin contestar, ya no hace falta. */
+    private void cerrarPreguntaEmpate() {
+        CompletableFuture<Boolean> pregunta = respuestaEmpate;
+        respuestaEmpate = null;
+        if (pregunta != null) {
+            pregunta.complete(false);
+        }
     }
 
     @Override

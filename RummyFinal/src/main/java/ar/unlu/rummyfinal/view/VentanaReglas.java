@@ -1,5 +1,6 @@
 package ar.unlu.rummyfinal.view;
 
+import ar.unlu.rummyfinal.model.Palo;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -11,7 +12,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
@@ -48,8 +48,8 @@ public class VentanaReglas {
                             + "Al comenzar, cada jugador recibe 7 cartas (10 si son 2 jugadores).",
                     this::ilustracionMano),
             new Diapositiva("MAZO Y POZO",
-                    "Repartidas las cartas, las que sobran se dejan boca abajo formando el mazo "
-                            + "y se da vuelta la primera en el pozo de descarte.\n"
+                    "Se juega con una sola baraja de 52 cartas y 2 comodines. Repartidas las cartas, las que sobran "
+                            + "se dejan boca abajo formando el mazo. El pozo empieza vacío.\n"
                             + "En cada turno primero robás una carta, del mazo o del pozo. "
                             + "Para terminar tu turno descartás una carta en el pozo.",
                     this::ilustracionMazoYPozo),
@@ -146,14 +146,17 @@ public class VentanaReglas {
     }
 
     //----- ILUSTRACIONES -----
+    // Se usan las mismas imágenes de cartas que en la mesa de juego (ImagenesCartas)
+    private static final double ANCHO_CARTA = 58;
+
     private Node ilustracionMano() {
-        return abanico(carta("J", "♠"), carta("6", "♥"), carta("7", "♦"), carta("9", "♠"),
-                carta("2", "♠"), carta("4", "♣"), carta("Q", "♥"));
+        return abanico(carta(11, Palo.PICA), carta(6, Palo.CORAZON), carta(7, Palo.DIAMANTE),
+                carta(9, Palo.PICA), carta(2, Palo.PICA), carta(4, Palo.TREBOL), carta(12, Palo.CORAZON));
     }
 
     private Node ilustracionMazoYPozo() {
-        VBox mazo = conTitulo(dorso(), "MAZO");
-        VBox pozo = conTitulo(carta("6", "♦"), "POZO");
+        VBox mazo = conTitulo(ImagenesCartas.dorso(ANCHO_CARTA), "MAZO");
+        VBox pozo = conTitulo(carta(6, Palo.DIAMANTE), "POZO");
         HBox fila = new HBox(30, mazo, pozo);
         fila.setAlignment(Pos.CENTER);
         return fila;
@@ -161,9 +164,9 @@ public class VentanaReglas {
 
     private Node ilustracionJugadas() {
         HBox fila = new HBox(34,
-                conTitulo(abanico(carta("K", "♠"), carta("K", "♥"), carta("K", "♦")), "PIERNA"),
-                conTitulo(abanico(carta("J", "♠"), carta("Q", "♠"), carta("K", "♠")), "ESCALERA"),
-                conTitulo(abanico(carta("7", "♥"), comodin(), carta("9", "♥")), "CON COMODÍN"));
+                conTitulo(abanico(carta(13, Palo.PICA), carta(13, Palo.CORAZON), carta(13, Palo.DIAMANTE)), "PIERNA"),
+                conTitulo(abanico(carta(11, Palo.PICA), carta(12, Palo.PICA), carta(13, Palo.PICA)), "ESCALERA"),
+                conTitulo(abanico(carta(7, Palo.CORAZON), carta(0, Palo.COMODIN), carta(9, Palo.CORAZON)), "CON COMODÍN"));
         fila.setAlignment(Pos.CENTER);
         return fila;
     }
@@ -172,10 +175,15 @@ public class VentanaReglas {
         Label suma = new Label("10 + 6 + 3 + 7 + 9  =  35 puntos");
         suma.setStyle("-fx-text-fill: #d9ae4f; -fx-font-size: 15; -fx-font-weight: bold;");
         VBox caja = new VBox(10,
-                abanico(carta("J", "♠"), carta("6", "♥"), carta("3", "♣"), carta("7", "♦"), carta("9", "♠")),
+                abanico(carta(11, Palo.PICA), carta(6, Palo.CORAZON), carta(3, Palo.TREBOL),
+                        carta(7, Palo.DIAMANTE), carta(9, Palo.PICA)),
                 suma);
         caja.setAlignment(Pos.CENTER);
         return caja;
+    }
+
+    private Node carta(int numero, Palo palo) {
+        return ImagenesCartas.frente(numero, palo, ANCHO_CARTA);
     }
 
     private VBox conTitulo(Node contenido, String titulo) {
@@ -191,52 +199,5 @@ public class VentanaReglas {
         HBox abanico = new HBox(-28, cartas);
         abanico.setAlignment(Pos.CENTER);
         return abanico;
-    }
-
-    private StackPane carta(String valor, String palo) {
-        boolean roja = palo.equals("♥") || palo.equals("♦");
-        String color = roja ? "#c62828" : "#111111";
-
-        Label esquina = new Label(valor + "\n" + palo);
-        esquina.setStyle("-fx-text-fill: " + color + "; -fx-font-size: 14; -fx-font-weight: bold; -fx-text-alignment: center;");
-        Label centro = new Label(palo);
-        centro.setStyle("-fx-text-fill: " + color + "; -fx-font-size: 30;");
-
-        StackPane carta = baseCarta("white");
-        StackPane.setAlignment(esquina, Pos.TOP_LEFT);
-        carta.getChildren().addAll(centro, esquina);
-        return carta;
-    }
-
-    private StackPane comodin() {
-        Label estrella = new Label("★");
-        estrella.setStyle("-fx-text-fill: #7b1fa2; -fx-font-size: 34;");
-        Label texto = new Label("COMODÍN");
-        texto.setStyle("-fx-text-fill: #7b1fa2; -fx-font-size: 7; -fx-font-weight: bold;");
-        StackPane.setAlignment(texto, Pos.TOP_CENTER);
-
-        StackPane carta = baseCarta("white");
-        carta.getChildren().addAll(estrella, texto);
-        return carta;
-    }
-
-    private StackPane dorso() {
-        Label adorno = new Label("✦");
-        adorno.setStyle("-fx-text-fill: white; -fx-font-size: 30;");
-        StackPane carta = baseCarta("#b71c1c");
-        carta.setStyle(carta.getStyle() + "-fx-border-color: white; -fx-border-width: 4;");
-        carta.getChildren().add(adorno);
-        return carta;
-    }
-
-    private StackPane baseCarta(String fondo) {
-        StackPane carta = new StackPane();
-        carta.setPrefSize(58, 82);
-        carta.setMinSize(58, 82);
-        carta.setMaxSize(58, 82);
-        carta.setStyle("-fx-background-color: " + fondo + "; -fx-background-radius: 6; -fx-border-radius: 6;"
-                + "-fx-border-color: #9e9e9e; -fx-padding: 4;"
-                + "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.6), 6, 0.3, 1, 1);");
-        return carta;
     }
 }

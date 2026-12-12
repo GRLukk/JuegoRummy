@@ -8,8 +8,10 @@ import ar.unlu.rummyfinal.model.Jugador;
 import ar.unlu.rummyfinal.model.Modalidad;
 import ar.unlu.rummyfinal.model.PuntajeRanking;
 import javafx.animation.FadeTransition;
+import javafx.animation.Interpolator;
 import javafx.animation.ParallelTransition;
 import javafx.animation.PauseTransition;
+import javafx.animation.ScaleTransition;
 import javafx.animation.SequentialTransition;
 import javafx.animation.TranslateTransition;
 import javafx.application.Platform;
@@ -26,13 +28,17 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ChoiceDialog;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextInputDialog;
+import javafx.scene.control.Tooltip;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
@@ -86,7 +92,7 @@ public class VistaGrafica implements IVista {
     @FXML private ScrollPane scrollMesa;
     @FXML private FlowPane mesa;
     @FXML private HBox miMano;
-    @FXML private Label lblMiJugador;
+    @FXML private HBox cartelMiJugador;
     @FXML private Button btnRobarMazo;
     @FXML private Button btnRobarPozo;
     @FXML private Button btnBajar;
@@ -101,6 +107,18 @@ public class VistaGrafica implements IVista {
     @FXML private Label lblPanelTitulo;
     @FXML private Label lblPanelTexto;
     @FXML private Button btnPanel;
+    @FXML private VBox listaSala;
+    @FXML private VBox zonaEmpate;
+    @FXML private Button btnEmpate;
+    @FXML private Label lblRotuloEmpate;
+    @FXML private StackPane capaEmpate;
+    @FXML private VBox panelEmpate;
+    @FXML private ImageView imgEmpate;
+    @FXML private Label lblEmpateTitulo;
+    @FXML private Label lblEmpateTexto;
+    @FXML private HBox botonesEmpate;
+    @FXML private Button btnAceptarEmpate;
+    @FXML private Button btnRechazarEmpate;
 
     // ===== Estado interno =====
     private Controlador controlador;
@@ -113,11 +131,18 @@ public class VistaGrafica implements IVista {
     private volatile List<Integer> cartasConfirmadas = new ArrayList<>();
     /** true mientras el panel central espera que se toque su botón. */
     private boolean panelEsperando = false;
+    private CompletableFuture<Void> botonDelPanel;
+    /** Respuesta a un empate propuesto por otro; null si no hay ninguno. */
+    private CompletableFuture<Boolean> respuestaEmpate;
+    /** true cuando la partida terminó en empate: ya no se espera ninguna jugada. */
+    private boolean partidaTerminada = false;
     /** true cuando la próxima mano que se dibuje es una mano recién repartida. */
     private boolean repartir = true;
     private SequentialTransition animacionAviso;
     /** Mi posición en la lista de jugadores, según el último tablero dibujado. */
     private int miIndice = 0;
+    /** Nombre con el que entré a la sala (para saber si el RUMMY es mío). */
+    private volatile String miNombre = "";
 
     // =========================================================
     // Inicialización
@@ -151,6 +176,15 @@ public class VistaGrafica implements IVista {
             boton.managedProperty().bind(boton.visibleProperty());
         }
         btnPanel.managedProperty().bind(btnPanel.visibleProperty());
+        listaSala.managedProperty().bind(listaSala.visibleProperty());
+        botonesEmpate.managedProperty().bind(botonesEmpate.visibleProperty());
+        listaSala.setMinWidth(360);
+
+        btnEmpate.setGraphic(Iconos.empate(64));
+        btnEmpate.setTooltip(new Tooltip("Proponer un empate"));
+        imgEmpate.setImage(Iconos.empate(96).getImage());
+        imgEmpate.setFitWidth(96);
+        imgEmpate.setPreserveRatio(true);
         habilitarSolo();
     }
 
@@ -162,7 +196,6 @@ public class VistaGrafica implements IVista {
         lblRotuloMazo.setStyle(EstilosTablero.ROTULO);
         lblRotuloPozo.setStyle(EstilosTablero.ROTULO);
         lblEstado.setStyle(EstilosTablero.ESTADO);
-        lblMiJugador.setStyle(EstilosTablero.ETIQUETA_JUGADOR);
         scrollMesa.setStyle(EstilosTablero.MESA);
         scrollLog.setStyle(EstilosTablero.LOG);
         lblLog.setStyle(EstilosTablero.TEXTO_LOG);
@@ -175,6 +208,15 @@ public class VistaGrafica implements IVista {
             EstilosTablero.darEstiloBoton(boton, boton == btnCancelar);
         }
         EstilosTablero.darEstiloBoton(btnPanel, false);
+
+        EstilosTablero.darEstiloBotonIcono(btnEmpate);
+        lblRotuloEmpate.setStyle(EstilosTablero.ROTULO);
+        capaEmpate.setStyle(EstilosTablero.CAPA_OSCURA);
+        panelEmpate.setStyle(EstilosTablero.PANEL);
+        lblEmpateTitulo.setStyle(EstilosTablero.PANEL_TITULO);
+        lblEmpateTexto.setStyle(EstilosTablero.PANEL_TEXTO);
+        EstilosTablero.darEstiloBoton(btnAceptarEmpate, false);
+        EstilosTablero.darEstiloBoton(btnRechazarEmpate, true);
     }
 
     // =========================================================
@@ -196,8 +238,39 @@ public class VistaGrafica implements IVista {
     @Override
     public void mostrarLobby(List<Jugador> jugadores, int miIndice, List<String> nombresEsperados,
                              List<PuntajeRanking> ranking) {
-        String texto = FormatoVista.lobby(jugadores, miIndice, nombresEsperados, ranking);
-        Platform.runLater(() -> mostrarPanel("Sala de espera", texto));
+        String resumen = FormatoVista.resumenSala(jugadores, nombresEsperados, ranking);
+        Platform.runLater(() -> {
+            mostrarPanel("Sala de espera", resumen);
+            listaSala.getChildren().clear();
+            for (int i = 0; i < jugadores.size(); i++) {
+                listaSala.getChildren().add(filaSala(jugadores.get(i), i == miIndice));
+            }
+            listaSala.setVisible(true);
+        });
+    }
+
+    /** Un jugador de la sala: ícono, nombre, estrella si es el líder y si está listo. */
+    private HBox filaSala(Jugador jugador, boolean soyYo) {
+        Label nombre = new Label(jugador.getNombre() + (soyYo ? "  (vos)" : ""));
+        nombre.setStyle(EstilosTablero.NOMBRE_SALA);
+        HBox fila = new HBox(10, Iconos.usuario(30), nombre);
+        if (jugador.isLider()) {
+            fila.getChildren().add(estrellaDeLider(26));
+        }
+        Region espacio = new Region();
+        HBox.setHgrow(espacio, Priority.ALWAYS);
+        Label estado = new Label(jugador.isListo() ? "LISTO" : "ESPERANDO");
+        estado.setStyle(jugador.isListo() ? EstilosTablero.SALA_LISTO : EstilosTablero.SALA_ESPERANDO);
+        fila.getChildren().addAll(espacio, estado);
+        fila.setAlignment(Pos.CENTER_LEFT);
+        fila.setStyle(EstilosTablero.FILA_SALA);
+        return fila;
+    }
+
+    private ImageView estrellaDeLider(double tamanio) {
+        ImageView estrella = Iconos.lider(tamanio);
+        Tooltip.install(estrella, new Tooltip("Líder de la sala: elige el modo de juego"));
+        return estrella;
     }
 
     @Override
@@ -222,7 +295,9 @@ public class VistaGrafica implements IVista {
         Platform.runLater(() -> {
             habilitarSolo();
             lblEstado.setText("¡El juego terminó!");
+            zonaEmpate.setVisible(false);
             mostrarPanel("¡Ganó " + nombre + "!", tabla + "\n¡Gracias por jugar!");
+            mostrarBotonSalir();
         });
         registrar("¡El juego terminó! El ganador es: " + nombre + ".");
     }
@@ -234,7 +309,9 @@ public class VistaGrafica implements IVista {
     private void dibujarTablero(String estado, Carta topePozo, int cartasEnMazo,
                                 List<Jugador> jugadores, int miIndice, int indiceActual) {
         Platform.runLater(() -> {
+            if (partidaTerminada) return; // queda a la vista el cartel de empate
             this.miIndice = miIndice;
+            zonaEmpate.setVisible(true);
             if (!panelEsperando) {
                 panelCentral.setVisible(false);
             }
@@ -292,14 +369,23 @@ public class VistaGrafica implements IVista {
             if (cartas instanceof HBox fila) fila.setAlignment(Pos.CENTER);
             if (cartas instanceof VBox columna) columna.setAlignment(Pos.CENTER);
 
-            asiento.getChildren().addAll(etiquetaJugador(rival, indice == indiceActual), cartas);
+            String texto = rival.getNombre() + "  ·  " + rival.getPuntajeAcumulado() + " pts";
+            asiento.getChildren().addAll(cartelJugador(rival, texto, indice == indiceActual), cartas);
         }
     }
 
-    private Label etiquetaJugador(Jugador jugador, boolean enTurno) {
-        Label etiqueta = new Label(jugador.getNombre() + "  ·  " + jugador.getPuntajeAcumulado() + " pts");
-        etiqueta.setStyle(enTurno ? EstilosTablero.ETIQUETA_EN_TURNO : EstilosTablero.ETIQUETA_JUGADOR);
-        return etiqueta;
+    /** Ícono de jugador, el texto y, si es el líder de la sala, su estrella. */
+    private HBox cartelJugador(Jugador jugador, String texto, boolean enTurno) {
+        Label nombre = new Label(texto);
+        nombre.setStyle(enTurno ? EstilosTablero.NOMBRE_EN_TURNO : EstilosTablero.NOMBRE_JUGADOR);
+        HBox cartel = new HBox(6, Iconos.usuario(24), nombre);
+        if (jugador.isLider()) {
+            cartel.getChildren().add(estrellaDeLider(24));
+        }
+        cartel.setAlignment(Pos.CENTER_LEFT);
+        cartel.setMaxWidth(Region.USE_PREF_SIZE); // no se estira a lo ancho del asiento
+        cartel.setStyle(enTurno ? EstilosTablero.CARTEL_EN_TURNO : EstilosTablero.CARTEL_JUGADOR);
+        return cartel;
     }
 
     /**
@@ -359,8 +445,8 @@ public class VistaGrafica implements IVista {
         }
 
         String apertura = yo.haBajadoEnTurnosAnteriores() ? "ya abrió" : "busca RUMMY";
-        lblMiJugador.setText(yo.getNombre() + "  ·  " + yo.getPuntajeAcumulado() + " pts  ·  " + apertura);
-        lblMiJugador.setStyle(esMiTurno ? EstilosTablero.ETIQUETA_EN_TURNO : EstilosTablero.ETIQUETA_JUGADOR);
+        String texto = yo.getNombre() + "  ·  " + yo.getPuntajeAcumulado() + " pts  ·  " + apertura;
+        cartelMiJugador.getChildren().setAll(cartelJugador(yo, texto, esMiTurno));
     }
 
     /** Las cartas de la mano llegan una por una desde arriba. */
@@ -383,11 +469,50 @@ public class VistaGrafica implements IVista {
         }
     }
 
+    /** Cartel de festejo: espera a que el jugador lo cierre antes de ver los puntajes. */
+    @Override
+    public void mostrarRummy(String nombre) {
+        registrar("¡¡RUMMY de " + nombre + "!! (puntos x2)");
+        boolean fuiYo = nombre.equals(miNombre);
+        String titulo = fuiYo ? "¡Felicitaciones, hiciste RUMMY!" : "¡" + nombre + " hizo RUMMY!";
+        String texto = "★   ★   ★\n\n"
+                + (fuiYo ? "Bajaste" : "Bajó") + " todas las cartas en un solo turno.\n"
+                + "Los puntos de esta ronda se duplican.";
+        Platform.runLater(() -> {
+            habilitarSolo();
+            if (fuiYo) {
+                miMano.getChildren().clear(); // un RUMMY siempre deja la mano vacía
+            }
+            lblEstado.setText("¡RUMMY!");
+            mostrarPanel(titulo, texto);
+            animarAparicion(panelCentral);
+        });
+        esperarBotonDelPanel(fuiYo ? "¡Genial!" : "Continuar");
+    }
+
+    /** El cartel aparece creciendo desde el centro, con un pequeño rebote. */
+    private void animarAparicion(Node cartel) {
+        ScaleTransition crece = new ScaleTransition(Duration.millis(320), cartel);
+        crece.setFromX(0.3);
+        crece.setFromY(0.3);
+        crece.setToX(1.12);
+        crece.setToY(1.12);
+        crece.setInterpolator(Interpolator.EASE_OUT);
+
+        ScaleTransition vuelve = new ScaleTransition(Duration.millis(160), cartel);
+        vuelve.setToX(1);
+        vuelve.setToY(1);
+
+        new SequentialTransition(crece, vuelve).play();
+    }
+
     // =========================================================
     // Panel central y mensajes
     // =========================================================
 
     private void mostrarPanel(String titulo, String texto) {
+        listaSala.setVisible(false);
+        lblPanelTitulo.setGraphic(null);
         lblPanelTitulo.setText(titulo);
         lblPanelTexto.setText(texto);
         panelCentral.setVisible(true);
@@ -397,16 +522,36 @@ public class VistaGrafica implements IVista {
     private void esperarBotonDelPanel(String textoBoton) {
         CompletableFuture<Void> tocado = new CompletableFuture<>();
         Platform.runLater(() -> {
+            if (partidaTerminada) {
+                tocado.complete(null);
+                return;
+            }
+            botonDelPanel = tocado;
             panelEsperando = true;
             btnPanel.setText(textoBoton);
             btnPanel.setVisible(true);
-            btnPanel.setOnAction(evento -> {
-                btnPanel.setVisible(false);
-                panelEsperando = false;
-                tocado.complete(null);
-            });
+            btnPanel.setOnAction(evento -> soltarBotonDelPanel());
         });
         tocado.join();
+    }
+
+    /** Termina la espera del botón del panel, como si se lo hubiera tocado. */
+    private void soltarBotonDelPanel() {
+        btnPanel.setVisible(false);
+        panelEsperando = false;
+        if (botonDelPanel != null) {
+            CompletableFuture<Void> tocado = botonDelPanel;
+            botonDelPanel = null;
+            tocado.complete(null);
+        }
+    }
+
+    /** En las pantallas finales el botón del panel cierra el juego. */
+    private void mostrarBotonSalir() {
+        panelEsperando = true; // ningún redibujado puede esconder el cartel final
+        btnPanel.setText("Salir");
+        btnPanel.setOnAction(evento -> controlador.salir());
+        btnPanel.setVisible(true);
     }
 
     private void registrar(String mensaje) {
@@ -448,7 +593,6 @@ public class VistaGrafica implements IVista {
     @Override public void mostrarSinJugadasEnMesa()    { avisar("No hay jugadas en la mesa para enganchar."); }
     @Override public void mostrarAccionCancelada()     { registrar("Acción cancelada."); }
     @Override public void mostrarMazoReciclado()       { registrar("Se acabó el mazo: se mezcló el pozo."); }
-    @Override public void mostrarRummy(String nombre)  { avisar("¡¡RUMMY de " + nombre + "!! (puntos x2)"); }
     @Override public void mostrarErrorGuardado()       { avisar("No se pudo guardar la partida en el servidor."); }
     @Override public void mostrarError(String motivo)  { avisar(motivo); }
 
@@ -492,6 +636,7 @@ public class VistaGrafica implements IVista {
                 }
             }
         });
+        miNombre = nombre;
         Platform.runLater(() -> stage.setTitle("Rummy — Vista Gráfica (" + nombre + ")"));
         return nombre;
     }
@@ -602,6 +747,10 @@ public class VistaGrafica implements IVista {
     private int esperarEleccion(Seleccion modo, String consigna, Button... botones) {
         CompletableFuture<Integer> eleccion = new CompletableFuture<>();
         Platform.runLater(() -> {
+            if (partidaTerminada) {
+                eleccion.complete(CANCELADO);
+                return;
+            }
             respuesta = eleccion;
             seleccion = modo;
             cartasElegidas.clear();
@@ -670,8 +819,102 @@ public class VistaGrafica implements IVista {
     }
 
     // =========================================================
+    // IVista — empate
+    // =========================================================
+
+    @Override
+    public boolean pedirRespuestaEmpate(String nombreQuienPropone) {
+        CompletableFuture<Boolean> decision = new CompletableFuture<>();
+        Platform.runLater(() -> {
+            if (partidaTerminada) {
+                decision.complete(false);
+                return;
+            }
+            respuestaEmpate = decision;
+            mostrarCapaEmpate("El jugador " + nombreQuienPropone + " propone un empate.",
+                    "Si todos aceptan, la partida termina sin ganador\ny no se suman puntos.", true);
+        });
+        return decision.join();
+    }
+
+    @Override
+    public void mostrarEsperandoRespuestasEmpate() {
+        Platform.runLater(() -> mostrarCapaEmpate("Propusiste un empate",
+                "Esperando la respuesta de los demás jugadores...", false));
+    }
+
+    @Override
+    public void mostrarEmpateRechazado(String nombreQuienRechazo) {
+        Platform.runLater(this::cerrarCapaEmpate);
+        avisar(nombreQuienRechazo.equals(miNombre)
+                ? "Rechazaste el empate. La partida sigue."
+                : nombreQuienRechazo + " rechazó el empate. La partida sigue.");
+    }
+
+    @Override
+    public void mostrarEmpate(List<PuntajeRanking> ranking) {
+        String tabla = FormatoVista.ranking(ranking);
+        registrar("Todos aceptaron: la partida terminó en empate.");
+        Platform.runLater(() -> {
+            partidaTerminada = true;
+            cerrarCapaEmpate();
+            if (respuesta != null) {
+                responder(CANCELADO); // corta la jugada que estaba esperando
+            }
+            soltarBotonDelPanel();
+            habilitarSolo();
+            zonaEmpate.setVisible(false);
+            lblEstado.setText("Partida empatada");
+            mostrarPanel("¡Empate!", "Todos aceptaron el empate.\n"
+                    + "La partida terminó sin ganador y no se sumaron puntos.\n\n"
+                    + tabla + "\n¡Gracias por jugar!");
+            lblPanelTitulo.setGraphic(Iconos.empate(80));
+            lblPanelTitulo.setContentDisplay(ContentDisplay.TOP);
+            mostrarBotonSalir();
+            animarAparicion(panelCentral);
+        });
+    }
+
+    /** Tapa el tablero con el cartel de empate; con botones si hay que responder. */
+    private void mostrarCapaEmpate(String titulo, String texto, boolean conBotones) {
+        lblEmpateTitulo.setText(titulo);
+        lblEmpateTexto.setText(texto);
+        botonesEmpate.setVisible(conBotones);
+        capaEmpate.setVisible(true);
+        animarAparicion(panelEmpate);
+    }
+
+    /** Saca el cartel; si quedó una pregunta sin contestar, ya no hace falta. */
+    private void cerrarCapaEmpate() {
+        capaEmpate.setVisible(false);
+        if (respuestaEmpate != null) {
+            CompletableFuture<Boolean> decision = respuestaEmpate;
+            respuestaEmpate = null;
+            decision.complete(false);
+        }
+    }
+
+    private void contestarEmpate(boolean acepto) {
+        if (respuestaEmpate == null) return;
+        CompletableFuture<Boolean> decision = respuestaEmpate;
+        respuestaEmpate = null;
+        if (acepto) {
+            // El cartel queda hasta que respondan todos
+            botonesEmpate.setVisible(false);
+            lblEmpateTexto.setText("Aceptaste. Esperando la respuesta de los demás...");
+        } else {
+            capaEmpate.setVisible(false);
+        }
+        decision.complete(acepto);
+    }
+
+    // =========================================================
     // Handlers del FXML
     // =========================================================
+
+    @FXML private void onProponerEmpate()  { controlador.proponerEmpate(); }
+    @FXML private void onAceptarEmpate()   { contestarEmpate(true); }
+    @FXML private void onRechazarEmpate()  { contestarEmpate(false); }
 
     @FXML private void onRobarMazo()  { responder(1); }
     @FXML private void onRobarPozo()  { responder(2); }

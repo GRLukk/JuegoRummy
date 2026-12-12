@@ -46,6 +46,9 @@ public interface IVista {
 
     int pedirJugadaDestino(List<Jugada> jugadasEnMesa);
 
+    /** true si el jugador acepta el empate que propuso otro. */
+    boolean pedirRespuestaEmpate(String nombreQuienPropone);
+
     //----- PANTALLAS -----
     /** nombresEsperados viene vacía si la partida es nueva. */
     void mostrarLobby(List<Jugador> jugadores, int miIndice, List<String> nombresEsperados,
@@ -87,6 +90,16 @@ public interface IVista {
     void mostrarReglas();
 
     void mostrarRummy(String nombre);
+
+    //----- EMPATE -----
+    /** A quien lo propuso: espera que respondan los demás. */
+    void mostrarEsperandoRespuestasEmpate();
+
+    /** Alguien rechazó: se cierra la propuesta y la partida sigue. */
+    void mostrarEmpateRechazado(String nombreQuienRechazo);
+
+    /** Todos aceptaron: la partida terminó sin ganador. Corta cualquier pedido que esté esperando. */
+    void mostrarEmpate(List<PuntajeRanking> ranking);
 
     void mostrarError(String motivo);
 

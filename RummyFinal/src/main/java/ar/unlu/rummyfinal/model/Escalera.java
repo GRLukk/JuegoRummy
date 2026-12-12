@@ -37,8 +37,11 @@ public class Escalera extends Jugada implements Serializable {
 
         cartasNormales.sort(Comparator.comparingInt(Carta::getNum)); //As=1, K=13
 
-        boolean asEsAlto = false; //manejar el caso especial del As (A-K-Q)
-        if (cartasNormales.getFirst().getNum() == 1 && cartasNormales.getLast().getNum() == 13) {
+        //manejar el caso especial del As (A-K-Q): va después de la K si como 1 no llega a la carta más alta
+        //ni usando los comodines. Así "Q, comodín, As" vale, con el comodín haciendo de K
+        int huecosConAsBajo = cartasNormales.getLast().getNum() - cartasNormales.size();
+        boolean asEsAlto = false;
+        if (cartasNormales.getFirst().getNum() == 1 && huecosConAsBajo > cantComodines) {
             asEsAlto = true;
             Carta as = cartasNormales.removeFirst(); //muevo el As al final
             as.setValorTemporal(14); //seteo su valor temporal en 14

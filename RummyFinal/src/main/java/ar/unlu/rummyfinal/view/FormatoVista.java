@@ -67,13 +67,20 @@ final class FormatoVista {
         StringBuilder sb = new StringBuilder("--- SALA DE ESPERA (LOBBY) ---\n\n");
         for (int i = 0; i < jugadores.size(); i++) {
             Jugador j = jugadores.get(i);
-            String rol = (i == 0) ? " (Anfitrión)" : "";
+            String rol = j.isLider() ? " ★ (Líder)" : "";
             String estado = j.isListo() ? "[LISTO]" : "[ESPERANDO]";
             String tu = (i == miIndice) ? " <- TÚ" : "";
             sb.append(String.format("%d. %s%s  %s%s%n", i + 1, j.getNombre(), rol, estado, tu));
         }
+        return sb.append("\n").append(resumenSala(jugadores, nombresEsperados, ranking)).toString();
+    }
+
+    /** La parte de la sala que no es la lista de jugadores: cuántos están listos y el ranking. */
+    static String resumenSala(List<Jugador> jugadores, List<String> nombresEsperados,
+                              List<PuntajeRanking> ranking) {
+        StringBuilder sb = new StringBuilder();
         long listos = jugadores.stream().filter(Jugador::isListo).count();
-        sb.append("\nListos: ").append(listos).append("/").append(jugadores.size());
+        sb.append("Listos: ").append(listos).append("/").append(jugadores.size());
         if (nombresEsperados.isEmpty()) {
             sb.append(" (mínimo 2 para iniciar)");
         } else {

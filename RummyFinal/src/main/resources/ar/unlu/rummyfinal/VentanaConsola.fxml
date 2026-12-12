@@ -88,6 +88,17 @@
                            -fx-font-size: 12;
                            -fx-background-radius: 4;
                            -fx-cursor: hand;"/>
+
+            <!-- Botón Salir: aparece cuando termina la partida -->
+            <Button fx:id="btnSalir" text="Salir"
+                    onAction="#onSalir"
+                    visible="false"
+                    prefWidth="72.0" prefHeight="30.0"
+                    style="-fx-background-color: #da3633;
+                           -fx-text-fill: white;
+                           -fx-font-size: 12;
+                           -fx-background-radius: 4;
+                           -fx-cursor: hand;"/>
         </HBox>
     </bottom>
 

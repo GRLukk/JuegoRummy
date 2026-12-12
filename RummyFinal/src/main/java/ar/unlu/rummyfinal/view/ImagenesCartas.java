@@ -1,6 +1,7 @@
 package ar.unlu.rummyfinal.view;
 
 import ar.unlu.rummyfinal.model.Carta;
+import ar.unlu.rummyfinal.model.Palo;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 
@@ -24,7 +25,12 @@ final class ImagenesCartas {
     }
 
     static ImageView frente(Carta carta, double ancho) {
-        return dibujo(nombreDeArchivo(carta), ancho);
+        return frente(carta.getNum(), carta.getPalo(), ancho);
+    }
+
+    /** Para dibujar una carta que no está en juego (por ejemplo, en las reglas). */
+    static ImageView frente(int numero, Palo palo, double ancho) {
+        return dibujo(nombreDeArchivo(numero, palo), ancho);
     }
 
     static ImageView dorso(double ancho) {
@@ -47,24 +53,24 @@ final class ImagenesCartas {
     }
 
     /** Ejemplo: el 7 de DIAMANTE es "7_of_diamonds". */
-    private static String nombreDeArchivo(Carta carta) {
-        if (carta.esComodin()) {
+    private static String nombreDeArchivo(int numero, Palo palo) {
+        if (palo == Palo.COMODIN) {
             return "black_joker";
         }
-        String valor = switch (carta.getNum()) {
+        String valor = switch (numero) {
             case 1 -> "ace";
             case 11 -> "jack";
             case 12 -> "queen";
             case 13 -> "king";
-            default -> String.valueOf(carta.getNum());
+            default -> String.valueOf(numero);
         };
-        String palo = switch (carta.getPalo()) {
+        String nombrePalo = switch (palo) {
             case PICA -> "spades";
             case TREBOL -> "clubs";
             case CORAZON -> "hearts";
             case DIAMANTE -> "diamonds";
             case COMODIN -> "joker";
         };
-        return valor + "_of_" + palo;
+        return valor + "_of_" + nombrePalo;
     }
 }

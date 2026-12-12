@@ -14,4 +14,5 @@ module ar.unlu.rummyfinal {
     exports ar.unlu.rummyfinal.view;
     exports ar.unlu.rummyfinal.controller;
     exports ar.unlu.rummyfinal.model;
+    exports ar.unlu.rummyfinal.exceptions;
 }

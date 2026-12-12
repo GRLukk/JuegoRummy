@@ -2,6 +2,7 @@ package ar.unlu.rummyfinal.controller;
 
 import ar.edu.unlu.rmimvc.cliente.IControladorRemoto;
 import ar.edu.unlu.rmimvc.observer.IObservableRemoto;
+import ar.unlu.rummyfinal.exceptions.*;
 import ar.unlu.rummyfinal.model.*;
 import ar.unlu.rummyfinal.view.*;
 
@@ -17,6 +18,8 @@ public class Controlador implements IControladorRemoto {
     private int miIndice = -1;
     private String miNombre;
     private volatile boolean enSalaDeEspera = false;
+    /** Si la partida terminó empatada, lo que quedó en la cola ya no se muestra. */
+    private volatile boolean partidaEmpatada = false;
 
     /*
      * Todo lo que puede quedarse esperando al usuario se encola acá. Al ser un solo
@@ -38,7 +41,7 @@ public class Controlador implements IControladorRemoto {
         try {
             unirseALaSala();
 
-            if (this.miIndice == 0) { // el primero en entrar es el anfitrión
+            if (modelo.getJugadores().get(miIndice).isLider()) {
                 vista.mostrarEsAnfitrion();
                 prepararPartida();
             }
@@ -47,7 +50,7 @@ public class Controlador implements IControladorRemoto {
             refrescarLobby();
             vista.esperarListo();
             modelo.marcarListo(miIndice);
-        } catch (ReglaException e) {
+        } catch (SalaException e) {
             vista.mostrarError(e.getMessage());
         } catch (RemoteException e) {
             vista.mostrarErrorConexion(e.getMessage());
@@ -61,7 +64,7 @@ public class Controlador implements IControladorRemoto {
             try {
                 this.miIndice = modelo.agregarJugador(miNombre);
                 return;
-            } catch (ReglaException e) {
+            } catch (SalaException e) {
                 vista.mostrarError(e.getMessage());
             }
         }
@@ -74,7 +77,7 @@ public class Controlador implements IControladorRemoto {
             try {
                 modelo.retomarPartidaGuardada();
                 return;
-            } catch (ReglaException e) {
+            } catch (SalaException e) {
                 vista.mostrarError(e.getMessage());
             }
         }
@@ -174,6 +177,40 @@ public class Controlador implements IControladorRemoto {
         return modelo.getJugadores().get(miIndice).getCantidadCartas();
     }
 
+    //----- EMPATE -----
+    /** Lo llama la vista cuando el jugador toca el botón de empate. */
+    public void proponerEmpate() {
+        // En otro hilo: puede tocarlo en cualquier momento, sea o no su turno
+        enSegundoPlano(() -> {
+            try {
+                modelo.proponerEmpate(miIndice);
+            } catch (EmpateException e) {
+                vista.mostrarError(e.getMessage());
+            }
+        });
+    }
+
+    private void responderEmpate(String quienPropone) throws RemoteException {
+        boolean acepto = vista.pedirRespuestaEmpate(quienPropone);
+        try {
+            modelo.responderEmpate(miIndice, acepto);
+        } catch (EmpateException e) {
+            // Otro jugador ya la rechazó: no queda nada que responder
+        }
+    }
+
+    //----- SALIR -----
+    /** Lo llama la vista cuando el jugador toca "Salir", con la partida ya terminada. */
+    public void salir() {
+        try {
+            modelo.removerObservador(this); // el servidor deja de avisarle a este cliente
+        } catch (RemoteException e) {
+            // Si el servidor ya no responde, se sale igual
+        }
+        // Platform.exit() no alcanza: la conexión RMI mantendría el programa en ejecución
+        System.exit(0);
+    }
+
     //----- PANTALLAS -----
     private void refrescarEstadoMiTurno() throws RemoteException {
         vista.mostrarMiTurno(modelo.getTopePozo(), modelo.getCantidadCartasMazo(),
@@ -200,12 +237,24 @@ public class Controlador implements IControladorRemoto {
 
     private void encolar(Tarea tarea) {
         colaDeVista.execute(() -> {
-            try {
-                tarea.ejecutar();
-            } catch (RemoteException e) {
-                vista.mostrarErrorConexion(e.getMessage());
-            }
+            if (partidaEmpatada) return;
+            ejecutar(tarea);
         });
+    }
+
+    /** Para lo que no puede esperar en la cola (la cola puede estar esperando una jugada). */
+    private void enSegundoPlano(Tarea tarea) {
+        Thread hilo = new Thread(() -> ejecutar(tarea), "rummy-empate");
+        hilo.setDaemon(true);
+        hilo.start();
+    }
+
+    private void ejecutar(Tarea tarea) {
+        try {
+            tarea.ejecutar();
+        } catch (RemoteException e) {
+            vista.mostrarErrorConexion(e.getMessage());
+        }
     }
 
     @Override
@@ -266,6 +315,25 @@ public class Controlador implements IControladorRemoto {
                 // Se leen los puntajes ahora y se muestran cuando la vista esté libre
                 List<Jugador> puntajes = this.modelo.getJugadores();
                 encolar(() -> vista.mostrarPuntajesParciales(puntajes));
+                break;
+
+            case EMPATE_PROPUESTO:
+                String quienPropone = this.modelo.getNombreProponenteEmpate();
+                if (quienPropone.equals(miNombre)) {
+                    vista.mostrarEsperandoRespuestasEmpate();
+                } else {
+                    enSegundoPlano(() -> responderEmpate(quienPropone));
+                }
+                break;
+
+            case EMPATE_RECHAZADO:
+                vista.mostrarEmpateRechazado(this.modelo.getNombreRechazoEmpate());
+                break;
+
+            case EMPATE_ACORDADO:
+                // No se encola: la vista tiene que cortar la jugada que esté esperando
+                partidaEmpatada = true;
+                vista.mostrarEmpate(this.modelo.getRanking());
                 break;
 
             case JUEGO_TERMINADO:

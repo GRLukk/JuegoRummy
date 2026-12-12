@@ -11,16 +11,15 @@ public class Mazo implements Serializable {
 
     private ArrayList<Carta> cartas;
 
+    /** Una sola baraja francesa: 4 palos de 13 cartas más 2 comodines = 54 cartas. */
     public Mazo() {
         this.cartas = new ArrayList<>();
-        for (int i = 0; i < 2; i++) {
-            for (Palo palo : Palo.values()) {
-                if (palo == Palo.COMODIN) {
-                    continue;
-                }
-                for (int valor = 1; valor <= 13; valor++) {
-                    this.cartas.add(new Carta(palo, valor));
-                }
+        for (Palo palo : Palo.values()) {
+            if (palo == Palo.COMODIN) {
+                continue;
+            }
+            for (int valor = 1; valor <= 13; valor++) {
+                this.cartas.add(new Carta(palo, valor));
             }
         }
         this.cartas.add(new Carta(Palo.COMODIN, 0));

@@ -1,6 +1,7 @@
 package ar.unlu.rummyfinal.model;
 
 import ar.edu.unlu.rmimvc.observer.ObservableRemoto;
+import ar.unlu.rummyfinal.exceptions.*;
 import ar.unlu.rummyfinal.services.Serializador;
 
 import java.io.File;
@@ -11,6 +12,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /*
@@ -33,6 +35,10 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
     private Modalidad modalidad;
     private int puntajeLimite;
     private PartidaGuardada partidaARetomar; // null si la partida es nueva
+    private boolean empatePendiente = false;
+    private final Set<Integer> aceptanEmpate = new HashSet<>();
+    private String nombreProponenteEmpate;
+    private String nombreRechazoEmpate;
     private static final String ARCHIVO_PARTIDA = "partida.dat";
     private final Ranking ranking = new Ranking("ranking.dat");
 
@@ -54,25 +60,27 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
 
     //----- LOBBY -----
     @Override
-    public synchronized int agregarJugador(String nombreJugador) throws RemoteException, ReglaException {
+    public synchronized int agregarJugador(String nombreJugador) throws RemoteException, SalaException {
         // 1. Validaciones: solo se puede unir si la partida AÚN no comenzó
         if (this.juegoIniciado) {
-            throw new ReglaException("La partida ya ha comenzado, no puedes unirte ahora.");
+            throw new SalaException("La partida ya ha comenzado, no puedes unirte ahora.");
         }
         if (jugadores.size() >= 4) {
-            throw new ReglaException("La sala está llena.");
+            throw new SalaException("La sala está llena.");
         }
         // El nombre identifica al jugador en el ranking y en la partida guardada
         if (getIndiceJugador(nombreJugador) >= 0) {
-            throw new ReglaException("Ya hay un jugador con ese nombre.");
+            throw new SalaException("Ya hay un jugador con ese nombre.");
         }
         List<String> esperados = getNombresEsperados();
         if (!esperados.isEmpty() && !esperados.contains(nombreJugador)) {
-            throw new ReglaException("Se está retomando una partida de: " + String.join(", ", esperados));
+            throw new SalaException("Se está retomando una partida de: " + String.join(", ", esperados));
         }
 
-        // 2. Crear y agregar el jugador
-        jugadores.add(new Jugador(nombreJugador));
+        // 2. Crear y agregar el jugador (el primero en entrar es el líder de la sala)
+        Jugador nuevo = new Jugador(nombreJugador);
+        nuevo.setLider(jugadores.isEmpty());
+        jugadores.add(nuevo);
         int indice = jugadores.size() - 1;
 
         // 3. Notificar a las vistas que alguien entró (para que actualicen el lobby)
@@ -87,9 +95,9 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
     }
 
     @Override
-    public synchronized void marcarListo(int indiceJugador) throws RemoteException, ReglaException {
+    public synchronized void marcarListo(int indiceJugador) throws RemoteException, SalaException {
         if (indiceJugador < 0 || indiceJugador >= jugadores.size()) {
-            throw new ReglaException("Índice de jugador inválido.");
+            throw new SalaException("Índice de jugador inválido.");
         }
         jugadores.get(indiceJugador).marcarListo();
         notificarObservadores(Evento.JUGADOR_LISTO);
@@ -111,16 +119,16 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
     }
 
     @Override
-    public synchronized void retomarPartidaGuardada() throws RemoteException, ReglaException {
+    public synchronized void retomarPartidaGuardada() throws RemoteException, SalaException {
         PartidaGuardada partida = leerPartida();
         if (partida == null) {
-            throw new ReglaException("No hay ninguna partida guardada.");
+            throw new SalaException("No hay ninguna partida guardada.");
         }
         if (this.juegoIniciado) {
-            throw new ReglaException("La partida ya ha comenzado.");
+            throw new SalaException("La partida ya ha comenzado.");
         }
         if (!jugadores.stream().allMatch(j -> partida.getNombres().contains(j.getNombre()))) {
-            throw new ReglaException("Hay jugadores en la sala que no estaban en esa partida.");
+            throw new SalaException("Hay jugadores en la sala que no estaban en esa partida.");
         }
         this.partidaARetomar = partida;
         notificarObservadores(Evento.NUEVO_JUGADOR_CONECTADO); // la sala cambió
@@ -141,42 +149,94 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
         return -1;
     }
 
+    //----- EMPATE -----
+    @Override
+    public synchronized void proponerEmpate(int indiceJugador) throws RemoteException, EmpateException {
+        validarJugadorEnPartida(indiceJugador);
+        if (this.empatePendiente) {
+            throw new EmpateException("Ya hay una propuesta de empate esperando respuesta.");
+        }
+        this.empatePendiente = true;
+        this.nombreProponenteEmpate = jugadores.get(indiceJugador).getNombre();
+        this.aceptanEmpate.clear();
+        this.aceptanEmpate.add(indiceJugador); // quien lo propone ya está de acuerdo
+        notificarObservadores(Evento.EMPATE_PROPUESTO);
+    }
+
+    @Override
+    public synchronized void responderEmpate(int indiceJugador, boolean acepta)
+            throws RemoteException, EmpateException {
+        validarJugadorEnPartida(indiceJugador);
+        if (!this.empatePendiente) {
+            throw new EmpateException("No hay ninguna propuesta de empate.");
+        }
+        if (!acepta) {
+            // Alcanza con que uno no quiera para que se siga jugando
+            this.empatePendiente = false;
+            this.nombreRechazoEmpate = jugadores.get(indiceJugador).getNombre();
+            notificarObservadores(Evento.EMPATE_RECHAZADO);
+            return;
+        }
+        this.aceptanEmpate.add(indiceJugador);
+        if (this.aceptanEmpate.size() == this.jugadores.size()) {
+            terminarEnEmpate();
+        }
+    }
+
+    /** Todos aceptaron: la partida termina sin ganador, sin sumar puntos ni victorias al ranking. */
+    private void terminarEnEmpate() throws RemoteException {
+        this.empatePendiente = false;
+        this.ganador = null;
+        this.juegoTerminado = true;
+        new File(ARCHIVO_PARTIDA).delete(); // ya no hay nada que retomar
+        notificarObservadores(Evento.EMPATE_ACORDADO);
+    }
+
+    private void validarJugadorEnPartida(int indiceJugador) throws EmpateException {
+        if (!this.juegoIniciado || this.juegoTerminado) {
+            throw new EmpateException("No hay una partida en curso.");
+        }
+        if (indiceJugador < 0 || indiceJugador >= jugadores.size()) {
+            throw new EmpateException("Índice de jugador inválido.");
+        }
+    }
+
     //----- ACCIONES DEL TURNO -----
     @Override
-    public synchronized Carta robarDelMazo(int indiceJugador) throws RemoteException, ReglaException {
+    public synchronized Carta robarDelMazo(int indiceJugador) throws RemoteException, TurnoInvalidoException, SinCartasException {
         validarTurno(indiceJugador, FaseTurno.ROBAR);
         if (this.mazo.estaVacio()) {
             reciclarPilaDescarte();
         }
         if (this.mazo.estaVacio()) {
-            throw new ReglaException("No quedan cartas en el mazo, robá del pozo.");
+            throw new SinCartasException("No quedan cartas en el mazo, robá del pozo.");
         }
         return recibirCartaRobada(this.mazo.sacarCarta());
     }
 
     @Override
-    public synchronized Carta robarDelPozo(int indiceJugador) throws RemoteException, ReglaException {
+    public synchronized Carta robarDelPozo(int indiceJugador) throws RemoteException, TurnoInvalidoException, SinCartasException {
         validarTurno(indiceJugador, FaseTurno.ROBAR);
         if (this.pilaDescarte.isEmpty()) {
-            throw new ReglaException("El pozo está vacío, robá del mazo.");
+            throw new SinCartasException("El pozo está vacío, robá del mazo.");
         }
         return recibirCartaRobada(this.pilaDescarte.removeLast());
     }
 
     @Override
     public synchronized void bajarJugada(int indiceJugador, ArrayList<Integer> indices)
-            throws RemoteException, ReglaException {
+            throws RemoteException, TurnoInvalidoException, CartaInexistenteException, JugadaInvalidaException {
         validarTurno(indiceJugador, FaseTurno.JUGAR);
         Jugador actual = getJugadorActual();
 
         if (new HashSet<>(indices).size() != indices.size()) {
-            throw new ReglaException("No se puede usar dos veces la misma carta.");
+            throw new JugadaInvalidaException("No se puede usar dos veces la misma carta.");
         }
         ArrayList<Carta> cartasElegidas = new ArrayList<>();
         for (int indice : indices) {
             Carta carta = actual.getCartaEnMano(indice);
             if (carta == null) {
-                throw new ReglaException("No tenés una carta en la posición " + (indice + 1) + ".");
+                throw new CartaInexistenteException("No tenés una carta en la posición " + (indice + 1) + ".");
             }
             cartasElegidas.add(carta);
         }
@@ -196,20 +256,20 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
 
     @Override
     public synchronized void engancharCarta(int indiceJugador, int indiceJugadaGlobal, int indiceCartaMano)
-            throws RemoteException, ReglaException {
+            throws RemoteException, TurnoInvalidoException, CartaInexistenteException, EngancheInvalidoException {
         validarTurno(indiceJugador, FaseTurno.JUGAR);
         Jugador actual = getJugadorActual();
         List<Jugada> jugadasEnMesa = getAllJugadasEnMesa();
 
         if (indiceJugadaGlobal < 0 || indiceJugadaGlobal >= jugadasEnMesa.size()) {
-            throw new ReglaException("Esa jugada no existe.");
+            throw new EngancheInvalidoException("Esa jugada no existe.");
         }
         Carta carta = actual.getCartaEnMano(indiceCartaMano);
         if (carta == null) {
-            throw new ReglaException("No tenés una carta en esa posición.");
+            throw new CartaInexistenteException("No tenés una carta en esa posición.");
         }
         if (!jugadasEnMesa.get(indiceJugadaGlobal).intentarEnganchar(carta)) {
-            throw new ReglaException("La carta no cumple la secuencia o el palo de esa jugada.");
+            throw new EngancheInvalidoException("La carta no cumple la secuencia o el palo de esa jugada.");
         }
         actual.getMano().remove(carta);
 
@@ -218,13 +278,13 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
 
     @Override
     public synchronized void descartar(int indiceJugador, int indiceCarta)
-            throws RemoteException, ReglaException {
+            throws RemoteException, TurnoInvalidoException, CartaInexistenteException {
         validarTurno(indiceJugador, FaseTurno.JUGAR);
         Jugador actual = getJugadorActual();
 
         Carta cartaDescartada = actual.descartarCarta(indiceCarta);
         if (cartaDescartada == null) {
-            throw new ReglaException("No tenés una carta en esa posición.");
+            throw new CartaInexistenteException("No tenés una carta en esa posición.");
         }
         this.pilaDescarte.add(cartaDescartada);
         notificarObservadores(Evento.CARTA_DESCARTADA);
@@ -256,8 +316,13 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
     /** Deja jugadores, cartas y turno como estaban al guardar. */
     private void restaurarPartida() throws RemoteException {
         // Se respeta el orden de turnos guardado, aunque hayan entrado en otro orden
+        String lider = this.jugadores.getFirst().getNombre();
         this.jugadores.clear();
         this.jugadores.addAll(partidaARetomar.jugadores);
+        // El líder es el de esta sala, no el de la partida guardada
+        for (Jugador j : this.jugadores) {
+            j.setLider(j.getNombre().equals(lider));
+        }
         this.mazo = partidaARetomar.mazo;
         this.pilaDescarte.clear();
         this.pilaDescarte.addAll(partidaARetomar.pilaDescarte);
@@ -285,7 +350,7 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
                 j.addCarta(this.mazo.sacarCarta());
             }
         }
-        this.pilaDescarte.add(this.mazo.sacarCarta());
+        // El pozo arranca vacío: se llena con el primer descarte
 
         comenzarTurno(0);
         guardarPartida();
@@ -306,15 +371,18 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
         notificarObservadores(Evento.TURNO_CAMBIADO);
     }
 
-    private void validarTurno(int indiceJugador, FaseTurno faseRequerida) throws ReglaException {
+    private void validarTurno(int indiceJugador, FaseTurno faseRequerida) throws TurnoInvalidoException {
         if (!this.juegoIniciado || this.juegoTerminado) {
-            throw new ReglaException("No hay una partida en curso.");
+            throw new TurnoInvalidoException("No hay una partida en curso.");
         }
         if (indiceJugador != this.indiceJugadorActual) {
-            throw new ReglaException("No es tu turno.");
+            throw new TurnoInvalidoException("No es tu turno.");
+        }
+        if (this.empatePendiente) {
+            throw new TurnoInvalidoException("Esperá a que todos respondan la propuesta de empate.");
         }
         if (this.faseTurno != faseRequerida) {
-            throw new ReglaException(faseRequerida == FaseTurno.ROBAR
+            throw new TurnoInvalidoException(faseRequerida == FaseTurno.ROBAR
                     ? "Ya robaste en este turno."
                     : "Primero tenés que robar una carta.");
         }
@@ -327,7 +395,7 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
         return carta;
     }
 
-    private Jugada crearJugada(ArrayList<Carta> cartas) throws ReglaException {
+    private Jugada crearJugada(ArrayList<Carta> cartas) throws JugadaInvalidaException {
         Jugada pierna = new Pierna();
         pierna.setCartas(cartas); // setCartas guarda una copia
         if (pierna.esValida()) {
@@ -338,7 +406,7 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
         if (escalera.esValida()) {
             return escalera;
         }
-        throw new ReglaException("Esas cartas no forman una escalera ni una pierna.");
+        throw new JugadaInvalidaException("Esas cartas no forman una escalera ni una pierna.");
     }
 
     /** Común a bajar y enganchar: si el jugador se quedó sin cartas, corta la ronda. */
@@ -449,6 +517,16 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
     @Override
     public List<Jugador> getJugadores() throws RemoteException {
         return this.jugadores;
+    }
+
+    @Override
+    public String getNombreProponenteEmpate() throws RemoteException {
+        return nombreProponenteEmpate;
+    }
+
+    @Override
+    public String getNombreRechazoEmpate() throws RemoteException {
+        return nombreRechazoEmpate;
     }
 
     @Override

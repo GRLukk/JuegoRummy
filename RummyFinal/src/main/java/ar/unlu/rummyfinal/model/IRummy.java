@@ -1,6 +1,7 @@
 package ar.unlu.rummyfinal.model;
 
 import ar.edu.unlu.rmimvc.observer.IObservableRemoto;
+import ar.unlu.rummyfinal.exceptions.*;
 
 import java.rmi.RemoteException;
 import java.util.ArrayList;
@@ -12,34 +13,45 @@ import java.util.List;
  */
 public interface IRummy extends IObservableRemoto {
     //----- LOBBY -----
-    int agregarJugador(String nombreJugador) throws RemoteException, ReglaException;
+    int agregarJugador(String nombreJugador) throws RemoteException, SalaException;
 
     void configurarModoLobby(Modalidad modo, int limitePuntos) throws RemoteException;
 
-    void marcarListo(int indiceJugador) throws RemoteException, ReglaException;
+    void marcarListo(int indiceJugador) throws RemoteException, SalaException;
 
     //----- PARTIDA GUARDADA -----
     /** Jugadores de la partida guardada; vacía si no hay ninguna. */
     List<String> getNombresPartidaGuardada() throws RemoteException;
 
-    void retomarPartidaGuardada() throws RemoteException, ReglaException;
+    void retomarPartidaGuardada() throws RemoteException, SalaException;
 
     /** Jugadores que se esperan en la sala; vacía si la partida es nueva. */
     List<String> getNombresEsperados() throws RemoteException;
 
     int getIndiceJugador(String nombre) throws RemoteException;
 
+    //----- EMPATE -----
+    /** Cualquier jugador puede proponerlo en medio de la partida. */
+    void proponerEmpate(int indiceJugador) throws RemoteException, EmpateException;
+
+    /** Si alguien rechaza, la propuesta se cae; si aceptan todos, la partida termina empatada. */
+    void responderEmpate(int indiceJugador, boolean acepta) throws RemoteException, EmpateException;
+
+    String getNombreProponenteEmpate() throws RemoteException;
+
+    String getNombreRechazoEmpate() throws RemoteException;
+
     //----- ACCIONES DEL TURNO -----
-    Carta robarDelMazo(int indiceJugador) throws RemoteException, ReglaException;
+    Carta robarDelMazo(int indiceJugador) throws RemoteException, TurnoInvalidoException, SinCartasException;
 
-    Carta robarDelPozo(int indiceJugador) throws RemoteException, ReglaException;
+    Carta robarDelPozo(int indiceJugador) throws RemoteException, TurnoInvalidoException, SinCartasException;
 
-    void bajarJugada(int indiceJugador, ArrayList<Integer> indices) throws RemoteException, ReglaException;
+    void bajarJugada(int indiceJugador, ArrayList<Integer> indices) throws RemoteException, TurnoInvalidoException, CartaInexistenteException, JugadaInvalidaException;
 
     void engancharCarta(int indiceJugador, int indiceJugadaGlobal, int indiceCartaMano)
-            throws RemoteException, ReglaException;
+            throws RemoteException, TurnoInvalidoException, CartaInexistenteException, EngancheInvalidoException;
 
-    void descartar(int indiceJugador, int indiceCarta) throws RemoteException, ReglaException;
+    void descartar(int indiceJugador, int indiceCarta) throws RemoteException, TurnoInvalidoException, CartaInexistenteException;
 
     //----- CONSULTAS -----
     List<PuntajeRanking> getRanking() throws RemoteException;
