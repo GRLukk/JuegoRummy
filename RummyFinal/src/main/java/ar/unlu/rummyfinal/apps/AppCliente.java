@@ -1,7 +1,7 @@
 package ar.unlu.rummyfinal.apps;
 
 import ar.edu.unlu.rmimvc.Util;
-import ar.unlu.rummyfinal.view.VentanaMenu;
+import ar.unlu.rummyfinal.vista.VentanaMenu;
 import javafx.application.Application;
 import javafx.stage.Stage;
 

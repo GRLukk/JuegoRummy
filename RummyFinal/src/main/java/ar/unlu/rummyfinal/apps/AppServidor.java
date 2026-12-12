@@ -5,8 +5,8 @@ import java.util.ArrayList;
 
 import javax.swing.JOptionPane;
 
-import ar.unlu.rummyfinal.model.IRummy;
-import ar.unlu.rummyfinal.model.Rummy;
+import ar.unlu.rummyfinal.modelo.IRummy;
+import ar.unlu.rummyfinal.modelo.Rummy;
 import ar.edu.unlu.rmimvc.RMIMVCException;
 import ar.edu.unlu.rmimvc.Util;
 import ar.edu.unlu.rmimvc.servidor.Servidor;
