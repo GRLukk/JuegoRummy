@@ -135,9 +135,9 @@ public class VistaConsola implements IVista {
 
     @Override
     public String pedirNombre() {
-        escribir("=============================================");
-        escribir("==        BIENVENIDO AL JUEGO RUMMY        ==");
-        escribir("=============================================");
+        escribir("=======================================================");
+        escribir("=====          BIENVENIDO AL JUEGO RUMMY          =====");
+        escribir("=======================================================");
         escribir("Ingresá tu nombre (letras o números, 1-15 caracteres): ");
         String nombre = leerLinea();
         while (!FormatoVista.nombreValido(nombre)) {

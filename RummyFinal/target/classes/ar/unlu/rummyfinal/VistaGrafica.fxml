@@ -3,160 +3,116 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
-<?import javafx.scene.control.Separator?>
-<?import javafx.scene.control.SplitPane?>
-<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.image.ImageView?>
 <?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
 <!--
-    VistaGrafica.fxml  –  Tablero de juego Rummy
-    IMPORTANTE: NO tiene fx:controller; el controller se asigna desde VistaGrafica.mostrar()
-                con loader.setController(this) para evitar el error "Controller already specified".
+    VistaGrafica.fxml  –  Tablero de juego sobre el tapete.
+    Acá solo está la estructura fija. El aspecto (colores, fondo, sombras) se aplica
+    desde EstilosTablero.java y las cartas se agregan desde VistaGrafica.java.
+    NO tiene fx:controller: se asigna con loader.setController(this) en VistaGrafica.mostrar().
 -->
-<BorderPane prefWidth="920.0" prefHeight="660.0"
-            style="-fx-background-color: #1b5e20;"
-            xmlns="http://javafx.com/javafx/17.0.12"
-            xmlns:fx="http://javafx.com/fxml/1">
+<StackPane fx:id="raiz" prefWidth="1200.0" prefHeight="760.0"
+           xmlns="http://javafx.com/javafx/17.0.12"
+           xmlns:fx="http://javafx.com/fxml/1">
 
-    <!-- ===== TOP: barra de estado ===== -->
-    <top>
-        <HBox spacing="20.0" alignment="CENTER_LEFT"
-              style="-fx-background-color: #0d3313; -fx-padding: 10 16 10 16;">
+    <BorderPane>
+        <!-- Deja libre el marco de madera del tapete -->
+        <padding>
+            <Insets top="40.0" right="70.0" bottom="64.0" left="70.0"/>
+        </padding>
 
-            <Label fx:id="lblJugadorActual"
-                   text="Esperando inicio de partida..."
-                   style="-fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 14;"/>
+        <!-- ===== Rivales: arriba, izquierda y derecha ===== -->
+        <top>
+            <VBox fx:id="zonaArriba" alignment="CENTER" spacing="6.0" minHeight="100.0"/>
+        </top>
+        <left>
+            <VBox fx:id="zonaIzquierda" alignment="CENTER" spacing="6.0" minWidth="90.0"/>
+        </left>
+        <right>
+            <VBox fx:id="zonaDerecha" alignment="CENTER" spacing="6.0" minWidth="90.0"/>
+        </right>
 
-            <Region HBox.hgrow="ALWAYS"/>
+        <!-- ===== Centro: mazo, pozo, consigna y jugadas en la mesa ===== -->
+        <center>
+            <VBox spacing="12.0">
+                <BorderPane.margin>
+                    <Insets top="10.0" right="20.0" bottom="6.0" left="20.0"/>
+                </BorderPane.margin>
 
-            <!-- Mazo -->
-            <VBox alignment="CENTER" spacing="1.0">
-                <Label text="MAZO"
-                       style="-fx-text-fill: #90a4ae; -fx-font-size: 10;"/>
-                <Label fx:id="lblMazo" text="— cartas"
-                       style="-fx-text-fill: #90caf9; -fx-font-weight: bold; -fx-font-size: 13;"/>
+                <!-- No se ve hasta que se reparten las cartas -->
+                <HBox fx:id="filaPilas" spacing="22.0" alignment="CENTER_LEFT" visible="false">
+                    <VBox alignment="CENTER" spacing="4.0">
+                        <StackPane fx:id="mazo" onMouseClicked="#onClicMazo">
+                            <ImageView fx:id="imgMazo" fitWidth="70.0" fitHeight="101.6"/>
+                            <Label fx:id="lblMazo"/>
+                        </StackPane>
+                        <Label fx:id="lblRotuloMazo" text="MAZO"/>
+                    </VBox>
+                    <VBox alignment="CENTER" spacing="4.0">
+                        <StackPane fx:id="pozo" onMouseClicked="#onClicPozo" minWidth="70.0" minHeight="101.6"/>
+                        <Label fx:id="lblRotuloPozo" text="POZO"/>
+                    </VBox>
+                    <Label fx:id="lblEstado" wrapText="true" maxWidth="Infinity" HBox.hgrow="ALWAYS">
+                        <HBox.margin>
+                            <Insets left="20.0"/>
+                        </HBox.margin>
+                    </Label>
+                </HBox>
+
+                <ScrollPane fx:id="scrollMesa" fitToWidth="true" hbarPolicy="NEVER" VBox.vgrow="ALWAYS">
+                    <FlowPane fx:id="mesa" hgap="18.0" vgap="12.0"/>
+                </ScrollPane>
             </VBox>
+        </center>
 
-            <Separator orientation="VERTICAL" prefHeight="32.0"/>
+        <!-- ===== Abajo: mi mano y la barra con botones y mensajes ===== -->
+        <bottom>
+            <VBox alignment="CENTER" spacing="8.0">
+                <HBox fx:id="miMano" alignment="BOTTOM_CENTER" minHeight="158.0"/>
 
-            <!-- Pozo -->
-            <VBox alignment="CENTER" spacing="1.0">
-                <Label text="POZO (tope)"
-                       style="-fx-text-fill: #90a4ae; -fx-font-size: 10;"/>
-                <Label fx:id="lblPozo" text="vacío"
-                       style="-fx-text-fill: #ffd54f; -fx-font-weight: bold; -fx-font-size: 13;"/>
+                <HBox spacing="10.0" alignment="CENTER_LEFT">
+                    <Label fx:id="lblMiJugador" minWidth="-Infinity"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+
+                    <!-- Solo se ven los botones que se pueden usar en cada momento -->
+                    <Button fx:id="btnRobarMazo" text="Robar del mazo" onAction="#onRobarMazo"/>
+                    <Button fx:id="btnRobarPozo" text="Robar del pozo" onAction="#onRobarPozo"/>
+                    <Button fx:id="btnBajar" text="Bajar jugada" onAction="#onBajar"/>
+                    <Button fx:id="btnEnganchar" text="Enganchar" onAction="#onEnganchar"/>
+                    <Button fx:id="btnDescartar" text="Descartar" onAction="#onDescartar"/>
+                    <Button fx:id="btnConfirmar" text="Confirmar" onAction="#onConfirmar"/>
+                    <Button fx:id="btnCancelar" text="Cancelar" onAction="#onCancelar"/>
+
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <!-- Registro de mensajes: crece hacia abajo y se ve siempre el último -->
+                    <ScrollPane fx:id="scrollLog" fitToWidth="true" hbarPolicy="NEVER"
+                                prefWidth="290.0" minWidth="200.0" prefHeight="62.0" focusTraversable="false">
+                        <Label fx:id="lblLog" wrapText="true"/>
+                    </ScrollPane>
+                </HBox>
             </VBox>
-        </HBox>
-    </top>
+        </bottom>
+    </BorderPane>
 
-    <!-- ===== CENTER: paneles de mesa / mano / log ===== -->
-    <center>
-        <SplitPane orientation="VERTICAL" dividerPositions="0.42, 0.74"
-                   style="-fx-background-color: transparent; -fx-padding: 6;">
+    <!-- ===== Aviso que aparece unos segundos (errores, rummy) ===== -->
+    <Label fx:id="lblAviso" visible="false" mouseTransparent="true" StackPane.alignment="TOP_CENTER">
+        <StackPane.margin>
+            <Insets top="150.0"/>
+        </StackPane.margin>
+    </Label>
 
-            <!-- Panel 1: Jugadas en Mesa -->
-            <VBox spacing="4.0" style="-fx-padding: 6 8 4 8;">
-                <Label text="JUGADAS EN MESA"
-                       style="-fx-text-fill: #a5d6a7; -fx-font-weight: bold; -fx-font-size: 12;"/>
-                <TextArea fx:id="txtMesa"
-                          editable="false" wrapText="true"
-                          VBox.vgrow="ALWAYS"
-                          style="-fx-control-inner-background: #0a2e10;
-                                 -fx-text-fill: #a5d6a7;
-                                 -fx-font-family: monospace;
-                                 -fx-font-size: 12;"/>
-            </VBox>
-
-            <!-- Panel 2: Tu Mano -->
-            <VBox spacing="4.0" style="-fx-padding: 4 8 4 8;">
-                <Label text="TU MANO"
-                       style="-fx-text-fill: #fff59d; -fx-font-weight: bold; -fx-font-size: 12;"/>
-                <TextArea fx:id="txtMano"
-                          editable="false" wrapText="true"
-                          VBox.vgrow="ALWAYS"
-                          style="-fx-control-inner-background: #2e2a00;
-                                 -fx-text-fill: #fff59d;
-                                 -fx-font-family: monospace;
-                                 -fx-font-size: 12;"/>
-            </VBox>
-
-            <!-- Panel 3: Log de mensajes -->
-            <VBox spacing="4.0" style="-fx-padding: 4 8 6 8;">
-                <Label text="MENSAJES"
-                       style="-fx-text-fill: #78909c; -fx-font-size: 10;"/>
-                <TextArea fx:id="txtLog"
-                          editable="false" wrapText="true"
-                          VBox.vgrow="ALWAYS"
-                          style="-fx-control-inner-background: #111827;
-                                 -fx-text-fill: #9ca3af;
-                                 -fx-font-size: 11;"/>
-            </VBox>
-        </SplitPane>
-    </center>
-
-    <!-- ===== BOTTOM: botones de acción ===== -->
-    <bottom>
-        <HBox spacing="10.0" alignment="CENTER"
-              style="-fx-background-color: #0d3313; -fx-padding: 12 16 12 16;">
-
-            <!-- Grupo: Robar -->
-            <Button fx:id="btnRobarMazo"
-                    text="Robar Mazo"
-                    onAction="#onRobarMazo"
-                    disable="true"
-                    prefWidth="135.0" prefHeight="40.0"
-                    style="-fx-background-color: #1565c0; -fx-text-fill: white;
-                           -fx-font-size: 12; -fx-background-radius: 6; -fx-cursor: hand;"/>
-
-            <Button fx:id="btnRobarPozo"
-                    text="Robar Pozo"
-                    onAction="#onRobarPozo"
-                    disable="true"
-                    prefWidth="135.0" prefHeight="40.0"
-                    style="-fx-background-color: #e65100; -fx-text-fill: white;
-                           -fx-font-size: 12; -fx-background-radius: 6; -fx-cursor: hand;"/>
-
-            <Separator orientation="VERTICAL" prefHeight="36.0"
-                       style="-fx-opacity: 0.4;"/>
-
-            <!-- Grupo: Acciones del turno -->
-            <Button fx:id="btnBajar"
-                    text="Bajar Jugada"
-                    onAction="#onBajar"
-                    disable="true"
-                    prefWidth="135.0" prefHeight="40.0"
-                    style="-fx-background-color: #2e7d32; -fx-text-fill: white;
-                           -fx-font-size: 12; -fx-background-radius: 6; -fx-cursor: hand;"/>
-
-            <Button fx:id="btnEnganchar"
-                    text="Enganchar"
-                    onAction="#onEnganchar"
-                    disable="true"
-                    prefWidth="135.0" prefHeight="40.0"
-                    style="-fx-background-color: #6a1b9a; -fx-text-fill: white;
-                           -fx-font-size: 12; -fx-background-radius: 6; -fx-cursor: hand;"/>
-
-            <Button fx:id="btnDescartar"
-                    text="Descartar"
-                    onAction="#onDescartar"
-                    disable="true"
-                    prefWidth="135.0" prefHeight="40.0"
-                    style="-fx-background-color: #b71c1c; -fx-text-fill: white;
-                           -fx-font-size: 12; -fx-background-radius: 6; -fx-cursor: hand;"/>
-
-            <Separator orientation="VERTICAL" prefHeight="36.0"
-                       style="-fx-opacity: 0.4;"/>
-
-            <Button fx:id="btnReglas"
-                    text="Reglas"
-                    onAction="#onReglas"
-                    prefWidth="100.0" prefHeight="40.0"
-                    style="-fx-background-color: #37474f; -fx-text-fill: white;
-                           -fx-font-size: 12; -fx-background-radius: 6; -fx-cursor: hand;"/>
-        </HBox>
-    </bottom>
-
-</BorderPane>
+    <!-- ===== Panel central: sala de espera, fin de ronda y ganador ===== -->
+    <VBox fx:id="panelCentral" alignment="CENTER" spacing="14.0"
+          maxWidth="-Infinity" maxHeight="-Infinity" visible="false">
+        <Label fx:id="lblPanelTitulo"/>
+        <Label fx:id="lblPanelTexto"/>
+        <Button fx:id="btnPanel" visible="false"/>
+    </VBox>
+</StackPane>

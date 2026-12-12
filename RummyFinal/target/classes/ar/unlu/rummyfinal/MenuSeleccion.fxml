@@ -29,6 +29,4 @@
      <Button fx:id="btnGrafica" layoutX="278.0" layoutY="278.0" onAction="#abrirVistaGrafica" opacity="0.0" prefHeight="43.0" prefWidth="251.0" style="-fx-border-radius: 6; -fx-background-radius: 6;                        -fx-cursor: hand;" />
 
      <Button fx:id="btnSalir" layoutX="279.0" layoutY="330.0" onAction="#salirDelJuego" opacity="0.0" prefHeight="43.0" prefWidth="251.0" style="-fx-border-radius: 6; -fx-background-radius: 6;                        -fx-cursor: hand;" />
-
-     <Button fx:id="btnReglas" text="REGLAS DEL JUEGO" layoutX="278.0" layoutY="386.0" onAction="#abrirReglas" prefHeight="36.0" prefWidth="251.0" style="-fx-background-color: rgba(10, 45, 25, 0.85); -fx-border-color: #c9a24a; -fx-border-width: 1.5; -fx-border-radius: 6; -fx-background-radius: 6; -fx-text-fill: #e9c46a; -fx-font-family: 'Georgia'; -fx-font-size: 14; -fx-font-weight: bold; -fx-cursor: hand;" />
 </AnchorPane>
