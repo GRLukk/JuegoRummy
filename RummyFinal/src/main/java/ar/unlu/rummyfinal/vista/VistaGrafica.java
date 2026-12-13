@@ -48,8 +48,8 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 
 /**
  * Vista gráfica: el tablero sobre el tapete, con las cartas dibujadas.
@@ -134,7 +134,7 @@ public class VistaGrafica implements IVista {
     private CompletableFuture<Void> botonDelPanel;
     /** Respuesta a un empate propuesto por otro; null si no hay ninguno. */
     private CompletableFuture<Boolean> respuestaEmpate;
-    /** true cuando la partida terminó en empate: ya no se espera ninguna jugada. */
+    /** true cuando la partida se cortó (empate o desconexión): ya no se espera ninguna jugada. */
     private boolean partidaTerminada = false;
     /** true cuando la próxima mano que se dibuje es una mano recién repartida. */
     private boolean repartir = true;
@@ -163,13 +163,14 @@ public class VistaGrafica implements IVista {
         stage.setMinWidth(1000);
         stage.setMinHeight(680);
         stage.setScene(new Scene(root));
+        stage.setOnCloseRequest(evento -> controlador.salir());
         stage.show();
     }
 
     /** Lo llama FXMLLoader cuando ya están inyectados los controles. */
     @FXML
     private void initialize() {
-        imgMazo.setImage(ImagenesCartas.dorso(ANCHO_PILA).getImage());
+        imgMazo.setImage(Imagenes.dorso(ANCHO_PILA).getImage());
         darEstilos();
         // Un botón oculto no ocupa lugar en la barra
         for (Button boton : botonesDeAccion()) {
@@ -180,9 +181,9 @@ public class VistaGrafica implements IVista {
         botonesEmpate.managedProperty().bind(botonesEmpate.visibleProperty());
         listaSala.setMinWidth(360);
 
-        btnEmpate.setGraphic(Iconos.empate(64));
+        btnEmpate.setGraphic(Imagenes.empate(64));
         btnEmpate.setTooltip(new Tooltip("Proponer un empate"));
-        imgEmpate.setImage(Iconos.empate(96).getImage());
+        imgEmpate.setImage(Imagenes.empate(96).getImage());
         imgEmpate.setFitWidth(96);
         imgEmpate.setPreserveRatio(true);
         habilitarSolo();
@@ -253,7 +254,7 @@ public class VistaGrafica implements IVista {
     private HBox filaSala(Jugador jugador, boolean soyYo) {
         Label nombre = new Label(jugador.getNombre() + (soyYo ? "  (vos)" : ""));
         nombre.setStyle(EstilosTablero.NOMBRE_SALA);
-        HBox fila = new HBox(10, Iconos.usuario(30), nombre);
+        HBox fila = new HBox(10, Imagenes.usuario(30), nombre);
         if (jugador.isLider()) {
             fila.getChildren().add(estrellaDeLider(26));
         }
@@ -268,7 +269,7 @@ public class VistaGrafica implements IVista {
     }
 
     private ImageView estrellaDeLider(double tamanio) {
-        ImageView estrella = Iconos.lider(tamanio);
+        ImageView estrella = Imagenes.lider(tamanio);
         Tooltip.install(estrella, new Tooltip("Líder de la sala: elige el modo de juego"));
         return estrella;
     }
@@ -309,7 +310,7 @@ public class VistaGrafica implements IVista {
     private void dibujarTablero(String estado, Carta topePozo, int cartasEnMazo,
                                 List<Jugador> jugadores, int miIndice, int indiceActual) {
         Platform.runLater(() -> {
-            if (partidaTerminada) return; // queda a la vista el cartel de empate
+            if (partidaTerminada) return; // queda a la vista el cartel final
             this.miIndice = miIndice;
             zonaEmpate.setVisible(true);
             if (!panelEsperando) {
@@ -332,9 +333,9 @@ public class VistaGrafica implements IVista {
 
     private void dibujarPozo(Carta tope) {
         if (tope != null) {
-            pozo.getChildren().setAll(ImagenesCartas.frente(tope, ANCHO_PILA));
+            pozo.getChildren().setAll(Imagenes.frente(tope, ANCHO_PILA));
         } else {
-            pozo.getChildren().setAll(EstilosTablero.pozoVacio(ANCHO_PILA, ANCHO_PILA * ImagenesCartas.PROPORCION));
+            pozo.getChildren().setAll(EstilosTablero.pozoVacio(ANCHO_PILA, ANCHO_PILA * Imagenes.PROPORCION));
         }
     }
 
@@ -358,7 +359,7 @@ public class VistaGrafica implements IVista {
             // De costado las cartas van giradas y apiladas hacia abajo
             Pane cartas = deCostado ? new VBox(-ANCHO_RIVAL * 0.72) : new HBox(-ANCHO_RIVAL * 0.62);
             for (int c = 0; c < rival.getCantidadCartas(); c++) {
-                ImageView dorso = ImagenesCartas.dorso(ANCHO_RIVAL);
+                ImageView dorso = Imagenes.dorso(ANCHO_RIVAL);
                 if (deCostado) {
                     dorso.setRotate(90);
                     cartas.getChildren().add(new Group(dorso)); // el Group ocupa el lugar ya girado
@@ -378,7 +379,7 @@ public class VistaGrafica implements IVista {
     private HBox cartelJugador(Jugador jugador, String texto, boolean enTurno) {
         Label nombre = new Label(texto);
         nombre.setStyle(enTurno ? EstilosTablero.NOMBRE_EN_TURNO : EstilosTablero.NOMBRE_JUGADOR);
-        HBox cartel = new HBox(6, Iconos.usuario(24), nombre);
+        HBox cartel = new HBox(6, Imagenes.usuario(24), nombre);
         if (jugador.isLider()) {
             cartel.getChildren().add(estrellaDeLider(24));
         }
@@ -399,7 +400,7 @@ public class VistaGrafica implements IVista {
             for (Jugada jugada : jugador.getJugadasBajadas()) {
                 HBox cartas = new HBox(-ANCHO_MESA * 0.6);
                 for (Carta carta : jugada.getCartas()) {
-                    cartas.getChildren().add(ImagenesCartas.frente(carta, ANCHO_MESA));
+                    cartas.getChildren().add(Imagenes.frente(carta, ANCHO_MESA));
                 }
                 Label duenio = new Label(jugador.getNombre());
                 duenio.setStyle(EstilosTablero.DUENIO_JUGADA);
@@ -427,7 +428,7 @@ public class VistaGrafica implements IVista {
         // Con muchas cartas se superponen más para que entren
         miMano.setSpacing(mano.size() > 9 ? -ANCHO_MI_MANO * 0.45 : -ANCHO_MI_MANO * 0.25);
         for (int i = 0; i < mano.size(); i++) {
-            ImageView carta = ImagenesCartas.frente(mano.get(i), ANCHO_MI_MANO);
+            ImageView carta = Imagenes.frente(mano.get(i), ANCHO_MI_MANO);
             int posicion = i;
             carta.setOnMouseClicked(evento -> elegirCarta(posicion, carta));
             // Al apuntarla se levanta un poco, si se está eligiendo una carta
@@ -623,7 +624,7 @@ public class VistaGrafica implements IVista {
 
     @Override
     public String pedirNombre() {
-        String nombre = ejecutarEnFxYEsperarStr(() -> {
+        String nombre = preguntar(() -> {
             while (true) {
                 TextInputDialog dialog = new TextInputDialog("Jugador");
                 dialog.initOwner(stage);
@@ -631,7 +632,9 @@ public class VistaGrafica implements IVista {
                 dialog.setHeaderText("Ingresá tu nombre para unirte a la partida:");
                 dialog.setContentText("Nombre (1-15 caracteres):");
                 Optional<String> res = dialog.showAndWait();
-                if (res.isPresent() && FormatoVista.nombreValido(res.get().trim())) {
+                if (res.isEmpty()) {
+                    controlador.salir(); // Cancelar: cierra el juego
+                } else if (FormatoVista.nombreValido(res.get().trim())) {
                     return res.get().trim();
                 }
             }
@@ -643,7 +646,7 @@ public class VistaGrafica implements IVista {
 
     @Override
     public Modalidad pedirModoJuego() {
-        String elegido = ejecutarEnFxYEsperarStr(() -> {
+        String elegido = preguntar(() -> {
             ChoiceDialog<String> dialog = new ChoiceDialog<>("Exprés", List.of("Trampa", "Exprés", "Puntos"));
             dialog.initOwner(stage);
             dialog.setTitle("Modo de juego");
@@ -659,7 +662,7 @@ public class VistaGrafica implements IVista {
 
     @Override
     public int pedirPuntajeLimite() {
-        return ejecutarEnFxYEsperarInt(() -> {
+        return preguntar(() -> {
             TextInputDialog dialog = new TextInputDialog("100");
             dialog.initOwner(stage);
             dialog.setTitle("Puntaje límite");
@@ -678,16 +681,15 @@ public class VistaGrafica implements IVista {
     public boolean pedirContinuarPartida(List<String> nombresGuardados) {
         String pregunta = "Hay una partida guardada de: " + String.join(", ", nombresGuardados)
                 + "\nSi empezás una nueva, se reemplaza.";
-        String respuestaUsuario = ejecutarEnFxYEsperarStr(() -> {
+        return preguntar(() -> {
             ButtonType continuar = new ButtonType("Continuar", ButtonBar.ButtonData.YES);
             ButtonType nueva = new ButtonType("Partida nueva", ButtonBar.ButtonData.NO);
             Alert alert = new Alert(Alert.AlertType.CONFIRMATION, pregunta, continuar, nueva);
             alert.initOwner(stage);
             alert.setTitle("Partida guardada");
             alert.setHeaderText("¿Querés continuarla?");
-            return alert.showAndWait().orElse(nueva) == continuar ? "si" : "no";
+            return alert.showAndWait().orElse(nueva) == continuar;
         });
-        return "si".equals(respuestaUsuario);
     }
 
     @Override
@@ -700,10 +702,10 @@ public class VistaGrafica implements IVista {
     // =========================================================
 
     @Override
-    public OpcionRobo pedirOpcionRobar() {
+    public boolean pedirRobarDelPozo() {
         int eleccion = esperarEleccion(Seleccion.MAZO_O_POZO,
                 "Tu turno: robá una carta del mazo o del pozo", btnRobarMazo, btnRobarPozo);
-        return eleccion == 2 ? OpcionRobo.POZO : OpcionRobo.MAZO;
+        return eleccion == 2;
     }
 
     @Override
@@ -856,23 +858,35 @@ public class VistaGrafica implements IVista {
         String tabla = FormatoVista.ranking(ranking);
         registrar("Todos aceptaron: la partida terminó en empate.");
         Platform.runLater(() -> {
-            partidaTerminada = true;
-            cerrarCapaEmpate();
-            if (respuesta != null) {
-                responder(CANCELADO); // corta la jugada que estaba esperando
-            }
-            soltarBotonDelPanel();
-            habilitarSolo();
-            zonaEmpate.setVisible(false);
-            lblEstado.setText("Partida empatada");
-            mostrarPanel("¡Empate!", "Todos aceptaron el empate.\n"
+            cortarPartida("Partida empatada", "¡Empate!", "Todos aceptaron el empate.\n"
                     + "La partida terminó sin ganador y no se sumaron puntos.\n\n"
                     + tabla + "\n¡Gracias por jugar!");
-            lblPanelTitulo.setGraphic(Iconos.empate(80));
+            lblPanelTitulo.setGraphic(Imagenes.empate(80));
             lblPanelTitulo.setContentDisplay(ContentDisplay.TOP);
-            mostrarBotonSalir();
-            animarAparicion(panelCentral);
         });
+    }
+
+    @Override
+    public void mostrarPartidaSuspendida(String motivo) {
+        registrar(motivo);
+        Platform.runLater(() -> cortarPartida("Partida suspendida", "Partida suspendida", motivo
+                + "\nLa partida quedó guardada: reinicien el servidor\ny elijan continuarla."));
+    }
+
+    /** Deja de esperar jugadas y muestra el cartel final con el botón para salir. */
+    private void cortarPartida(String estado, String titulo, String texto) {
+        partidaTerminada = true;
+        cerrarCapaEmpate();
+        if (respuesta != null) {
+            responder(CANCELADO); // corta la jugada que estaba esperando
+        }
+        soltarBotonDelPanel();
+        habilitarSolo();
+        zonaEmpate.setVisible(false);
+        lblEstado.setText(estado);
+        mostrarPanel(titulo, texto);
+        mostrarBotonSalir();
+        animarAparicion(panelCentral);
     }
 
     /** Tapa el tablero con el cartel de empate; con botones si hay que responder. */
@@ -971,28 +985,10 @@ public class VistaGrafica implements IVista {
         }
     }
 
-    /**
-     * Ejecuta una acción en el hilo FX y bloquea el hilo llamador hasta
-     * que dicha acción devuelva un entero. Seguro para llamar desde hilos RMI.
-     */
-    private int ejecutarEnFxYEsperarInt(Callable<Integer> accion) {
-        CompletableFuture<Integer> future = new CompletableFuture<>();
-        Platform.runLater(() -> {
-            try   { future.complete(accion.call()); }
-            catch (Exception e) { future.complete(-1); }
-        });
-        try   { return future.get(); }
-        catch (Exception e) { return -1; }
-    }
-
-    /** Igual que el anterior pero devuelve String. */
-    private String ejecutarEnFxYEsperarStr(Callable<String> accion) {
-        CompletableFuture<String> future = new CompletableFuture<>();
-        Platform.runLater(() -> {
-            try   { future.complete(accion.call()); }
-            catch (Exception e) { future.complete(null); }
-        });
-        try   { return future.get(); }
-        catch (Exception e) { return null; }
+    /** Muestra un diálogo en el hilo FX y espera la respuesta en el hilo del controlador. */
+    private <T> T preguntar(Supplier<T> dialogo) {
+        CompletableFuture<T> respuestaDelDialogo = new CompletableFuture<>();
+        Platform.runLater(() -> respuestaDelDialogo.complete(dialogo.get()));
+        return respuestaDelDialogo.join();
     }
 }

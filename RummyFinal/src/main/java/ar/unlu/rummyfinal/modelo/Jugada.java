@@ -31,11 +31,6 @@ public abstract class Jugada implements Serializable {
     }
 
     //GETTERS Y SETTERS
-    public void agregarCarta(Carta carta) {
-        this.cartas.add(carta);
-        ordenar();
-    }
-
     public void setCartas(List<Carta> cartas) {
         this.cartas = new CopyOnWriteArrayList<>(cartas);
         ordenar();

@@ -1,3 +1,6 @@
 # Datos que genera el servidor al jugar
 partida.dat
 ranking.dat
+# Lo que genera la compilacion
+target/
+out/

@@ -59,6 +59,7 @@ public class VistaConsola implements IVista {
         stage.setMinWidth(500);
         stage.setMinHeight(350);
         stage.setScene(new Scene(root));
+        stage.setOnCloseRequest(evento -> controlador.salir());
         stage.show();
         txtInput.requestFocus();
     }
@@ -112,7 +113,7 @@ public class VistaConsola implements IVista {
 
     private String leerLinea() {
         if (partidaTerminada) {
-            return ""; // la partida terminó en empate: no se espera nada más
+            return ""; // la partida se cortó: no se espera nada más
         }
         try {
             return entradas.take();
@@ -216,11 +217,11 @@ public class VistaConsola implements IVista {
     }
 
     @Override
-    public OpcionRobo pedirOpcionRobar() {
+    public boolean pedirRobarDelPozo() {
         escribir("\nElegí de dónde robar:");
         escribir("1. Robar del Mazo");
         escribir("2. Robar del Pozo (Descarte)");
-        return pedirNumero("Opción: ", 2) == 1 ? OpcionRobo.MAZO : OpcionRobo.POZO;
+        return pedirNumero("Opción: ", 2) == 2;
     }
 
     @Override
@@ -435,10 +436,7 @@ public class VistaConsola implements IVista {
 
     @Override
     public void mostrarEmpate(List<PuntajeRanking> ranking) {
-        partidaTerminada = true;
-        cerrarPreguntaEmpate();
-        entradas.add(""); // despierta al turno si estaba esperando una línea
-        limpiar();
+        cortarPartida();
         escribir("=============================================");
         escribir("==   ¡EMPATE! Todos aceptaron el empate.   ==");
         escribir("==  La partida terminó sin ganador y no    ==");
@@ -446,6 +444,25 @@ public class VistaConsola implements IVista {
         escribir("=============================================");
         escribir(FormatoVista.ranking(ranking));
         despedir();
+    }
+
+    @Override
+    public void mostrarPartidaSuspendida(String motivo) {
+        cortarPartida();
+        escribir("=============================================");
+        escribir("== " + motivo);
+        escribir("== La partida quedó guardada: reinicien el");
+        escribir("== servidor y elijan continuarla.");
+        escribir("=============================================");
+        despedir();
+    }
+
+    /** Deja de esperar respuestas y limpia la pantalla para el mensaje final. */
+    private void cortarPartida() {
+        partidaTerminada = true;
+        cerrarPreguntaEmpate();
+        entradas.add(""); // despierta al turno si estaba esperando una línea
+        limpiar();
     }
 
     /** Si quedó una pregunta de empate sin contestar, ya no hace falta. */

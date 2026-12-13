@@ -18,8 +18,10 @@ public class Controlador implements IControladorRemoto {
     private int miIndice = -1;
     private String miNombre;
     private volatile boolean enSalaDeEspera = false;
-    /** Si la partida terminó empatada, lo que quedó en la cola ya no se muestra. */
-    private volatile boolean partidaEmpatada = false;
+    /** Si la partida se cortó (empate o desconexión), lo que quedó en la cola ya no se muestra. */
+    private volatile boolean partidaCortada = false;
+    /** true desde que este jugador está cerrando su juego: ya no atiende avisos. */
+    private volatile boolean saliendo = false;
 
     /*
      * Todo lo que puede quedarse esperando al usuario se encola acá. Al ser un solo
@@ -49,7 +51,7 @@ public class Controlador implements IControladorRemoto {
             this.enSalaDeEspera = true;
             refrescarLobby();
             vista.esperarListo();
-            modelo.marcarListo(miIndice);
+            modelo.marcarListo(modelo.getIndiceJugador(miNombre));
         } catch (SalaException e) {
             vista.mostrarError(e.getMessage());
         } catch (RemoteException e) {
@@ -85,6 +87,8 @@ public class Controlador implements IControladorRemoto {
     }
 
     private void refrescarLobby() throws RemoteException {
+        // Si alguien se fue de la sala, las posiciones cambiaron
+        miIndice = modelo.getIndiceJugador(miNombre);
         vista.mostrarLobby(modelo.getJugadores(), miIndice,
                 modelo.getNombresEsperados(), modelo.getRanking());
     }
@@ -124,9 +128,9 @@ public class Controlador implements IControladorRemoto {
     }
 
     private Runnable robarCarta() throws RemoteException, ReglaException {
-        Carta carta = vista.pedirOpcionRobar() == OpcionRobo.MAZO
-                ? modelo.robarDelMazo(miIndice)
-                : modelo.robarDelPozo(miIndice);
+        Carta carta = vista.pedirRobarDelPozo()
+                ? modelo.robarDelPozo(miIndice)
+                : modelo.robarDelMazo(miIndice);
         return () -> vista.mostrarCartaRobada(carta);
     }
 
@@ -200,10 +204,15 @@ public class Controlador implements IControladorRemoto {
     }
 
     //----- SALIR -----
-    /** Lo llama la vista cuando el jugador toca "Salir", con la partida ya terminada. */
+    /** Lo llama la vista cuando el jugador toca "Salir" o cierra la ventana. */
     public void salir() {
+        if (modelo == null) return; // no llegó a conectarse: solo se cierra la ventana
+        saliendo = true;
         try {
             modelo.removerObservador(this); // el servidor deja de avisarle a este cliente
+            if (miIndice >= 0) {
+                modelo.abandonar(miNombre);
+            }
         } catch (RemoteException e) {
             // Si el servidor ya no responde, se sale igual
         }
@@ -237,7 +246,7 @@ public class Controlador implements IControladorRemoto {
 
     private void encolar(Tarea tarea) {
         colaDeVista.execute(() -> {
-            if (partidaEmpatada) return;
+            if (partidaCortada) return;
             ejecutar(tarea);
         });
     }
@@ -266,7 +275,7 @@ public class Controlador implements IControladorRemoto {
     public void actualizar(IObservableRemoto modelo, Object cambio) throws RemoteException {
         // La librería rmimvc entrega como 'cambio' el objeto que el modelo
         // pasó a notificarObservadores(). Lo casteamos al enum Evento.
-        if (!(cambio instanceof Evento evento)) return;
+        if (saliendo || !(cambio instanceof Evento evento)) return;
 
         switch (evento) {
             case NUEVO_JUGADOR_CONECTADO:
@@ -277,12 +286,14 @@ public class Controlador implements IControladorRemoto {
                 break;
 
             case INICIO_PARTIDA:
+                // Este aviso llega en cada ronda; solo la primera vez se viene de la sala
+                boolean primeraRonda = enSalaDeEspera;
                 enSalaDeEspera = false;
                 // Al retomar una partida el orden de turnos puede ser otro que el de entrada
                 miIndice = this.modelo.getIndiceJugador(miNombre);
                 // Solo en partidas nuevas: quien retoma una guardada ya conoce las reglas
                 // Se encola: el turno se dibuja recién cuando el jugador cierra el cartel
-                if (this.modelo.getNombresEsperados().isEmpty()) {
+                if (primeraRonda && this.modelo.getNombresEsperados().isEmpty()) {
                     encolar(vista::mostrarReglas);
                 }
                 encolar(() -> atenderTurno(vista::mostrarComienzoDeRonda));
@@ -332,8 +343,15 @@ public class Controlador implements IControladorRemoto {
 
             case EMPATE_ACORDADO:
                 // No se encola: la vista tiene que cortar la jugada que esté esperando
-                partidaEmpatada = true;
+                partidaCortada = true;
                 vista.mostrarEmpate(this.modelo.getRanking());
+                break;
+
+            case PARTIDA_SUSPENDIDA:
+                // Quien todavía no entró a la sala no tiene partida que cortar
+                if (miIndice < 0) break;
+                partidaCortada = true;
+                vista.mostrarPartidaSuspendida(this.modelo.getMotivoSuspension());
                 break;
 
             case JUEGO_TERMINADO:

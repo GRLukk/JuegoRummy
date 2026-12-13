@@ -12,15 +12,17 @@ class PartidaGuardada implements Serializable {
     final Mazo mazo;
     final ArrayList<Carta> pilaDescarte;
     final int indiceJugadorActual;
+    final int indiceMano;
     final Modalidad modalidad;
     final int puntajeLimite;
 
     PartidaGuardada(List<Jugador> jugadores, Mazo mazo, List<Carta> pilaDescarte,
-                    int indiceJugadorActual, Modalidad modalidad, int puntajeLimite) {
+                    int indiceJugadorActual, int indiceMano, Modalidad modalidad, int puntajeLimite) {
         this.jugadores = new ArrayList<>(jugadores);
         this.mazo = mazo;
         this.pilaDescarte = new ArrayList<>(pilaDescarte);
         this.indiceJugadorActual = indiceJugadorActual;
+        this.indiceMano = indiceMano;
         this.modalidad = modalidad;
         this.puntajeLimite = puntajeLimite;
     }

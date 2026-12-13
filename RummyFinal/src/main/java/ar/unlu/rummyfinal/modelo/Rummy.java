@@ -1,5 +1,6 @@
 package ar.unlu.rummyfinal.modelo;
 
+import ar.edu.unlu.rmimvc.observer.IObservadorRemoto;
 import ar.edu.unlu.rmimvc.observer.ObservableRemoto;
 import ar.unlu.rummyfinal.excepciones.*;
 import ar.unlu.rummyfinal.serializacion.Serializador;
@@ -12,7 +13,10 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Random;
 import java.util.Set;
+import java.util.Timer;
+import java.util.TimerTask;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /*
@@ -20,12 +24,15 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * Los getters NO: los clientes consultan el modelo mientras se los notifica,
  * y si fueran synchronized el servidor quedaría bloqueado esperándose a sí mismo.
  */
-public class Rummy extends ObservableRemoto implements IRummy, Serializable {
+public class Rummy extends ObservableRemoto implements IRummy {
+    // Lista propia: permite que un cliente caído no corte el aviso a los demás
+    private final List<IObservadorRemoto> observadores = new CopyOnWriteArrayList<>();
     private final List<Jugador> jugadores;
     private final ArrayList<Carta> pilaDescarte;
     private static Rummy instancia;
     private Mazo mazo;
     private int indiceJugadorActual;
+    private int indiceMano; // quién empieza la ronda
     private int numeroTurno;
     private FaseTurno faseTurno;
     private boolean jugoEnEsteTurno;
@@ -39,6 +46,8 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
     private final Set<Integer> aceptanEmpate = new HashSet<>();
     private String nombreProponenteEmpate;
     private String nombreRechazoEmpate;
+    private String motivoSuspension;
+    private static final int MILIS_ENTRE_CONTROLES = 2000;
     private static final String ARCHIVO_PARTIDA = "partida.dat";
     private final Ranking ranking = new Ranking("ranking.dat");
 
@@ -101,7 +110,10 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
         }
         jugadores.get(indiceJugador).marcarListo();
         notificarObservadores(Evento.JUGADOR_LISTO);
+        iniciarSiEstanTodosListos();
+    }
 
+    private void iniciarSiEstanTodosListos() throws RemoteException {
         int necesarios = (partidaARetomar == null) ? 2 : partidaARetomar.jugadores.size();
         boolean todosListos = jugadores.size() >= necesarios
                 && jugadores.stream().allMatch(Jugador::isListo);
@@ -109,6 +121,81 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
         if (todosListos && !this.juegoIniciado) {
             iniciarPartida();
         }
+    }
+
+    //----- OBSERVADORES Y CONEXIONES -----
+    @Override
+    public void agregarObservador(IObservadorRemoto observador) {
+        this.observadores.add(observador);
+    }
+
+    @Override
+    public void removerObservador(IObservadorRemoto observador) {
+        this.observadores.remove(observador);
+    }
+
+    @Override
+    public void notificarObservadores(Object evento) {
+        for (IObservadorRemoto observador : this.observadores) {
+            try {
+                observador.actualizar(this, evento);
+            } catch (RemoteException e) {
+                // Ese cliente ya no responde: se lo quita y se sigue avisando al resto
+                this.observadores.remove(observador);
+                // En otro hilo, para suspender recién cuando termine la acción en curso
+                new Thread(this::suspenderPorDesconexion).start();
+            }
+        }
+    }
+
+    private synchronized void suspenderPorDesconexion() {
+        suspenderPartida("Un jugador se desconectó.");
+    }
+
+    @Override
+    public synchronized void abandonar(String nombre) throws RemoteException {
+        if (this.juegoIniciado) {
+            suspenderPartida(nombre + " salió del juego.");
+        } else if (jugadores.removeIf(j -> j.getNombre().equals(nombre))) {
+            // Todavía en la sala: se libera su lugar
+            if (jugadores.isEmpty()) {
+                this.partidaARetomar = null;
+                return;
+            }
+            jugadores.getFirst().setLider(true);
+            notificarObservadores(Evento.NUEVO_JUGADOR_CONECTADO);
+            iniciarSiEstanTodosListos();
+        }
+    }
+
+    /** Sin un jugador no se puede seguir. La partida guardada queda para retomarla después. */
+    private void suspenderPartida(String motivo) {
+        if (!this.juegoIniciado || this.juegoTerminado) return;
+
+        this.juegoTerminado = true;
+        this.empatePendiente = false;
+        this.motivoSuspension = motivo;
+        notificarObservadores(Evento.PARTIDA_SUSPENDIDA);
+    }
+
+    /**
+     * Avisa cada tanto durante la partida: así se detecta un cliente caído
+     * aunque justo sea su turno y nadie más pueda jugar.
+     */
+    private void vigilarConexiones() {
+        new Timer(true).schedule(new TimerTask() {
+            @Override
+            public void run() {
+                if (!controlarConexiones()) cancel();
+            }
+        }, MILIS_ENTRE_CONTROLES, MILIS_ENTRE_CONTROLES);
+    }
+
+    /** false cuando la partida ya terminó y no hace falta seguir controlando. */
+    private synchronized boolean controlarConexiones() {
+        if (this.juegoTerminado) return false;
+        notificarObservadores(Evento.CONTROL_DE_CONEXION);
+        return true;
     }
 
     //----- PARTIDA GUARDADA -----
@@ -307,10 +394,12 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
         this.juegoIniciado = true;
         this.juegoTerminado = false;
         if (this.partidaARetomar == null) {
+            this.indiceMano = new Random().nextInt(this.jugadores.size()); // la mano se sortea
             iniciarRonda();
         } else {
             restaurarPartida();
         }
+        vigilarConexiones();
     }
 
     /** Deja jugadores, cartas y turno como estaban al guardar. */
@@ -328,6 +417,7 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
         this.pilaDescarte.addAll(partidaARetomar.pilaDescarte);
         this.modalidad = partidaARetomar.modalidad;
         this.puntajeLimite = partidaARetomar.puntajeLimite;
+        this.indiceMano = partidaARetomar.indiceMano;
         comenzarTurno(partidaARetomar.indiceJugadorActual);
         notificarObservadores(Evento.INICIO_PARTIDA);
     }
@@ -352,7 +442,7 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
         }
         // El pozo arranca vacío: se llena con el primer descarte
 
-        comenzarTurno(0);
+        comenzarTurno(this.indiceMano);
         guardarPartida();
         notificarObservadores(Evento.INICIO_PARTIDA);
     }
@@ -454,6 +544,8 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
                 || this.jugadores.stream().anyMatch(j -> j.getPuntajeAcumulado() >= this.puntajeLimite);
 
         if (!terminaElJuego) {
+            // La ronda siguiente la empieza el jugador a la izquierda del que empezó esta
+            this.indiceMano = (this.indiceMano + 1) % this.jugadores.size();
             iniciarRonda();
             return;
         }
@@ -473,7 +565,7 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
     //----- PERSISTENCIA -----
     private void guardarPartida() throws RemoteException {
         PartidaGuardada partida = new PartidaGuardada(jugadores, mazo, pilaDescarte,
-                indiceJugadorActual, modalidad, puntajeLimite);
+                indiceJugadorActual, indiceMano, modalidad, puntajeLimite);
         if (!new Serializador(ARCHIVO_PARTIDA).writeOneObject(partida)) {
             notificarObservadores(Evento.ERROR_GUARDADO);
         }
@@ -517,6 +609,11 @@ public class Rummy extends ObservableRemoto implements IRummy, Serializable {
     @Override
     public List<Jugador> getJugadores() throws RemoteException {
         return this.jugadores;
+    }
+
+    @Override
+    public String getMotivoSuspension() throws RemoteException {
+        return motivoSuspension;
     }
 
     @Override

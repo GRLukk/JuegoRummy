@@ -11,7 +11,6 @@
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <junit.version>5.12.1</junit.version>
     </properties>
 
     <dependencies>
@@ -26,17 +25,13 @@
             <version>21.0.6</version>
         </dependency>
 
+        <!-- Librería de la cátedra (RMI + Observer): está en la raíz del repositorio -->
         <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter-api</artifactId>
-            <version>${junit.version}</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter-engine</artifactId>
-            <version>${junit.version}</version>
-            <scope>test</scope>
+            <groupId>ar.edu.unlu</groupId>
+            <artifactId>LibreriaRMIMVC</artifactId>
+            <version>1.0</version>
+            <scope>system</scope>
+            <systemPath>${project.basedir}/../LibreriaRMIMVC.jar</systemPath>
         </dependency>
     </dependencies>
 
@@ -60,7 +55,7 @@
                         <!-- Default configuration for running with: mvn clean javafx:run -->
                         <id>default-cli</id>
                         <configuration>
-                            <mainClass>ar.unlu.rummyfinal/ar.unlu.rummyfinal.HelloApplication</mainClass>
+                            <mainClass>ar.unlu.rummyfinal/ar.unlu.rummyfinal.apps.AppCliente</mainClass>
                             <launcher>app</launcher>
                             <jlinkZipName>app</jlinkZipName>
                             <jlinkImageName>app</jlinkImageName>

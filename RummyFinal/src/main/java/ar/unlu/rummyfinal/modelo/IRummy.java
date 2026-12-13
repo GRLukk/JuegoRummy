@@ -30,6 +30,12 @@ public interface IRummy extends IObservableRemoto {
 
     int getIndiceJugador(String nombre) throws RemoteException;
 
+    //----- CONEXIONES -----
+    /** El jugador cierra su juego: en la sala libera el lugar; en plena partida la suspende. */
+    void abandonar(String nombre) throws RemoteException;
+
+    String getMotivoSuspension() throws RemoteException;
+
     //----- EMPATE -----
     /** Cualquier jugador puede proponerlo en medio de la partida. */
     void proponerEmpate(int indiceJugador) throws RemoteException, EmpateException;

@@ -146,7 +146,7 @@ public class VentanaReglas {
     }
 
     //----- ILUSTRACIONES -----
-    // Se usan las mismas imágenes de cartas que en la mesa de juego (ImagenesCartas)
+    // Se usan las mismas imágenes de cartas que en la mesa de juego (Imagenes)
     private static final double ANCHO_CARTA = 58;
 
     private Node ilustracionMano() {
@@ -155,7 +155,7 @@ public class VentanaReglas {
     }
 
     private Node ilustracionMazoYPozo() {
-        VBox mazo = conTitulo(ImagenesCartas.dorso(ANCHO_CARTA), "MAZO");
+        VBox mazo = conTitulo(Imagenes.dorso(ANCHO_CARTA), "MAZO");
         VBox pozo = conTitulo(carta(6, Palo.DIAMANTE), "POZO");
         HBox fila = new HBox(30, mazo, pozo);
         fila.setAlignment(Pos.CENTER);
@@ -183,7 +183,7 @@ public class VentanaReglas {
     }
 
     private Node carta(int numero, Palo palo) {
-        return ImagenesCartas.frente(numero, palo, ANCHO_CARTA);
+        return Imagenes.frente(numero, palo, ANCHO_CARTA);
     }
 
     private VBox conTitulo(Node contenido, String titulo) {

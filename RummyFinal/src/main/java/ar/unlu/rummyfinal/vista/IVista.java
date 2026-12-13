@@ -19,6 +19,9 @@ public interface IVista {
     /** Valor devuelto cuando el usuario cancela una elección. */
     int CANCELADO = -1;
 
+    /** Lo que el usuario puede hacer después de robar. */
+    enum Accion { BAJAR, DESCARTAR, ENGANCHAR }
+
     void setControlador(Controlador controlador);
 
     //----- PEDIDOS AL USUARIO (esperan la respuesta) -----
@@ -33,7 +36,8 @@ public interface IVista {
 
     void esperarListo();
 
-    OpcionRobo pedirOpcionRobar();
+    /** true si elige robar del pozo; false si elige el mazo. */
+    boolean pedirRobarDelPozo();
 
     Accion pedirAccion();
 
@@ -100,6 +104,9 @@ public interface IVista {
 
     /** Todos aceptaron: la partida terminó sin ganador. Corta cualquier pedido que esté esperando. */
     void mostrarEmpate(List<PuntajeRanking> ranking);
+
+    /** Un jugador se fue: la partida queda guardada. Corta cualquier pedido que esté esperando. */
+    void mostrarPartidaSuspendida(String motivo);
 
     void mostrarError(String motivo);
 

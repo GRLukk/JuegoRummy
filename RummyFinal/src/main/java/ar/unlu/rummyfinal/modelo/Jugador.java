@@ -58,10 +58,6 @@ public class Jugador implements Serializable {
         this.jugadasBajadas.add(jugada);
     }
 
-    public void removerCartasDeMano(List<Carta> cartas) {
-        this.mano.removeAll(cartas);
-    }
-
     //METODOS POR SOBRE EL JUGADOR
     public boolean haBajadoEnTurnosAnteriores() {
         return bajoEnTurnosAnteriores;
