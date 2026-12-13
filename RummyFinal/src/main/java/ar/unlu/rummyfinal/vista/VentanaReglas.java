@@ -49,7 +49,7 @@ public class VentanaReglas {
                     this::ilustracionMano),
             new Diapositiva("MAZO Y POZO",
                     "Se juega con una sola baraja de 52 cartas y 2 comodines. Repartidas las cartas, las que sobran "
-                            + "se dejan boca abajo formando el mazo. El pozo empieza vacío.\n"
+                            + "se dejan boca abajo formando el mazo, y se da vuelta una para empezar el pozo.\n"
                             + "En cada turno primero robás una carta, del mazo o del pozo. "
                             + "Para terminar tu turno descartás una carta en el pozo.",
                     this::ilustracionMazoYPozo),

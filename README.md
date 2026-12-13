@@ -6,7 +6,7 @@ El Rummy es un juego de cartas de 2 a 4 jugadores. Se juega con una sola baraja 
 
 ## Reglas del juego
 ### 1. Reparto de cartas
-Para 2 jugadores, se reparten 10 cartas a cada uno. Para 3 y 4 jugadores se reparten 7 cartas a cada uno. El resto se dejará en el mazo boca abajo para robar. El pozo (pila de descartes) empieza vacío: se llena con el primer descarte.
+Para 2 jugadores, se reparten 10 cartas a cada uno. Para 3 y 4 jugadores se reparten 7 cartas a cada uno. El resto se dejará en el mazo boca abajo para robar. Después se da vuelta la primera carta del mazo para empezar el pozo (pila de descartes), así el primer jugador ya puede robar del mazo o del pozo.
 
 Al principio de la partida se decide por sorteo automático el jugador que es mano, es decir, el que empieza a jugar. En la siguiente ronda (si la hay) empezaría el jugador situado a la izquierda del actual.
 

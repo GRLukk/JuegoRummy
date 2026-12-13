@@ -440,7 +440,8 @@ public class Rummy extends ObservableRemoto implements IRummy {
                 j.addCarta(this.mazo.sacarCarta());
             }
         }
-        // El pozo arranca vacío: se llena con el primer descarte
+        // Se da vuelta una carta del mazo para empezar el pozo
+        this.pilaDescarte.add(this.mazo.sacarCarta());
 
         comenzarTurno(this.indiceMano);
         guardarPartida();
