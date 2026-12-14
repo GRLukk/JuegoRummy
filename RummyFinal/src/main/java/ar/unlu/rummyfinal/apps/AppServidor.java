@@ -5,12 +5,10 @@ import ar.edu.unlu.rmimvc.Util;
 import ar.edu.unlu.rmimvc.servidor.Servidor;
 import ar.unlu.rummyfinal.modelo.IRummy;
 import ar.unlu.rummyfinal.modelo.Rummy;
-
 import javax.swing.JOptionPane;
 import java.rmi.RemoteException;
 import java.util.ArrayList;
 
-/** Punto de entrada del servidor: pide IP y puerto, y publica el modelo por RMI. */
 public class AppServidor {
     public static void main(String[] args) {
         ArrayList<String> ips = Util.getIpDisponibles();
