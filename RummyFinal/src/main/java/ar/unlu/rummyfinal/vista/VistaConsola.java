@@ -171,9 +171,9 @@ public class VistaConsola implements IVista {
 
     @Override
     public String pedirNombre() {
-        escribir("=======================================================");
-        escribir("=====          BIENVENIDO AL JUEGO RUMMY          =====");
-        escribir("=======================================================");
+        escribir("===========================================================================================");
+        escribir("==========                      ¡BIENVENIDO AL JUEGO RUMMY!                      ==========");
+        escribir("===========================================================================================");
         escribir("Ingresá tu nombre (letras o números, 1-15 caracteres): ");
         String nombre = leerLinea();
         while (!FormatoVista.nombreValido(nombre)) {
@@ -284,11 +284,11 @@ public class VistaConsola implements IVista {
     public boolean pedirRespuestaEmpate(String nombreQuienPropone) {
         CompletableFuture<Boolean> pregunta = new CompletableFuture<>();
         respuestaEmpate = pregunta;
-        escribir("\n*****************************************************");
+        escribir("\n******************************************************************************************");
         escribir("  El jugador " + nombreQuienPropone + " propone un empate.");
         escribir("  Si todos aceptan, la partida termina sin ganador.");
         escribir("  ¿Aceptás? (s / n)");
-        escribir("*****************************************************");
+        escribir("*******************************************************************************************");
         return pregunta.join();
     }
 
@@ -305,13 +305,13 @@ public class VistaConsola implements IVista {
 
     private void mostrarMesa(Carta topePozo, int cartasEnMazo, List<Jugador> jugadores) {
         limpiar();
-        escribir("-----------------------------------------");
-        escribir("           ESTADO DE LA MESA:");
+        escribir("-------------------------------------------------------------------------------------------");
+        escribir("                                ESTADO DE LA MESA:");
         escribir("Pozo de descarte (visible): "
                 + (topePozo != null ? FormatoVista.carta(topePozo) : "[Vacío]"));
         escribir("Cartas restantes en Mazo: " + cartasEnMazo);
         escribir(FormatoVista.mesa(jugadores));
-        escribir("-----------------------------------------");
+        escribir("-------------------------------------------------------------------------------------------");
     }
 
     @Override
@@ -319,7 +319,7 @@ public class VistaConsola implements IVista {
         Jugador yo = jugadores.get(miIndice);
         mostrarMesa(topePozo, cartasEnMazo, jugadores);
         escribir(yo.haBajadoEnTurnosAnteriores() ? "(Ya abrió)" : "(Busca Rummy)");
-        escribir("--- TURNO DE: " + yo.getNombre() + " ---");
+        escribir("----- TURNO DE: " + yo.getNombre() + " -----");
         escribir(FormatoVista.mano(yo.getMano()));
     }
 
@@ -334,7 +334,7 @@ public class VistaConsola implements IVista {
 
     @Override
     public void mostrarPuntajesParciales(List<Jugador> jugadores) {
-        escribir("\n=== FIN DE LA RONDA - TABLA DE PUNTOS ===");
+        escribir("\n==========      FIN DE LA RONDA - TABLA DE PUNTOS      ==========");
         escribir(FormatoVista.puntajes(jugadores));
         escribir("Presioná Enter para continuar...");
         leerLinea();
@@ -343,16 +343,16 @@ public class VistaConsola implements IVista {
     @Override
     public void mostrarGanador(String nombre, List<PuntajeRanking> ranking) {
         limpiar();
-        escribir("=============================================");
-        escribir("== ¡El juego terminó! El ganador es: " + nombre + " ==");
-        escribir("=============================================");
+        escribir("===========================================================================================");
+        escribir("==========           ¡El juego terminó! El ganador es: " + nombre + "         ==========");
+        escribir("===========================================================================================");
         escribir(FormatoVista.ranking(ranking));
         despedir();
     }
 
     /** Fin del juego: se despide y aparece el botón para cerrar. */
     private void despedir() {
-        escribir("= GRACIAS POR JUGAR AL RUMMY, VUELVA PRONTO =");
+        escribir("========== GRACIAS POR JUGAR AL RUMMY, VUELVA PRONTO ==========");
         Platform.runLater(() -> btnSalir.setVisible(true));
     }
 
@@ -437,11 +437,10 @@ public class VistaConsola implements IVista {
     @Override
     public void mostrarEmpate(List<PuntajeRanking> ranking) {
         cortarPartida();
-        escribir("=============================================");
-        escribir("==   ¡EMPATE! Todos aceptaron el empate.   ==");
-        escribir("==  La partida terminó sin ganador y no    ==");
-        escribir("==  se sumaron puntos.                     ==");
-        escribir("=============================================");
+        escribir("===========================================================================================");
+        escribir("==========                  ¡EMPATE! Todos aceptaron el empate                   ==========");
+        escribir("==========        La partida terminó sin ganador y no se sumaron puntos         ==========");
+        escribir("===========================================================================================");
         escribir(FormatoVista.ranking(ranking));
         despedir();
     }
@@ -449,11 +448,10 @@ public class VistaConsola implements IVista {
     @Override
     public void mostrarPartidaSuspendida(String motivo) {
         cortarPartida();
-        escribir("=============================================");
-        escribir("== " + motivo);
-        escribir("== La partida quedó guardada: reinicien el");
-        escribir("== servidor y elijan continuarla.");
-        escribir("=============================================");
+        escribir("===========================================================================================");
+        escribir("========== " + motivo);
+        escribir("========== La partida quedó guardada: reinicien el servidor y elijan continuarla ==========");
+        escribir("===========================================================================================");
         despedir();
     }
 
